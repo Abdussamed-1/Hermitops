@@ -119,6 +119,16 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e);
     const fmt = (atomic: number) => (atomic / 1e6).toLocaleString("tr-TR", { minimumFractionDigits: 6 });
+    if (/create payment payload.*(?:404|not found)/i.test(msg) || /HTTP error \(404\)/i.test(msg)) {
+      throw new Error(
+        "Ödeme RPC vekili bulunamadı. Coordinator eski bir sürümle çalışıyor olabilir; coordinator'ı yeniden başlatıp tekrar deneyin.",
+      );
+    }
+    if (/create payment payload.*(?:502|fetch failed)/i.test(msg) || /HTTP error \(502\)/i.test(msg)) {
+      throw new Error(
+        "Solana Devnet RPC'ye ulaşılamadı. Bağlantınızı kontrol edin veya coordinator için SOLANA_RPC_URL tanımlayıp yeniden başlatın.",
+      );
+    }
     if (/filtered out by policies/i.test(msg)) {
       const required = box.required;
       if (required && required.amountAtomic > Number(maxAtomic)) {

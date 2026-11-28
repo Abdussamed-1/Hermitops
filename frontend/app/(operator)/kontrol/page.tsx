@@ -12,7 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { DagGraph, type Dag } from "@/components/DagGraph";
 import { StepsTimeline } from "@/components/StepsTimeline";
 import { JobView } from "@/components/JobView";
+import { WorkersPanel } from "@/components/WorkersPanel";
 import { usdc } from "@/lib/utils";
+import { ScanSearch } from "lucide-react";
 
 const VERIFIERS = ["adaptive", "fixed2", "fixed3", "accept_first"];
 
@@ -97,9 +99,10 @@ export default function KontrolPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Kontrol merkezi</h1>
-        <p className="text-muted-foreground">
+      <div className="space-y-2">
+        <span className="eyebrow"><ScanSearch /> Akıllı kontrol</span>
+        <h1 className="text-3xl font-semibold tracking-[-0.03em]">Kontrol merkezi</h1>
+        <p className="max-w-3xl text-muted-foreground">
           Doğal dilde görev yaz; ajan onu bir graf iş akışına çevirsin. Onayla, Phantom ile öde; hileci
           tespiti ve ödeme/iade zincirde kesinleşsin.
           {agent && <span className="ml-1 text-xs">(ajan: {agent.llm ? "LLM" : "kural tabanlı"})</span>}
@@ -179,6 +182,8 @@ export default function KontrolPage() {
           </CardContent>
         </Card>
       )}
+
+      <WorkersPanel />
 
       {jobId && <JobView jobId={jobId} />}
     </div>

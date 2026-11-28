@@ -20,14 +20,21 @@ export interface VolunteerUi {
 export interface VolunteerConfig {
   cpu: "low" | "medium" | "high";
   wallet: string | null;
+  workerId?: string;
   impl?: "wasm" | "js";
 }
 
 const initial: VolunteerUi = { conn: "—", connCls: "warn", state: "—", workerId: "—", impl: "wasm", done: 0, last: "—" };
 
 function wsUrl(): string {
-  if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL;
+  const configured = process.env.NEXT_PUBLIC_WS_URL?.trim();
+  if (configured) return configured;
   const proto = location.protocol === "https:" ? "wss" : "ws";
+  // Next dev HTTP rewrite'ları WebSocket upgrade isteğini taşımaz. Yerel geliştirmede
+  // sağlık kontrolü :3000 üzerinden geçse bile worker doğrudan coordinator'a bağlanmalıdır.
+  if ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.port !== "8787") {
+    return `${proto}://${location.hostname}:8787/ws`;
+  }
   return `${proto}://${location.host}/ws`;
 }
 
@@ -59,11 +66,14 @@ class VolunteerController {
   private client = new WorkerClient();
   private backoffMs = 1000;
   private stopped = false;
-  private available = true;
+  // Bağlantı kurulunca gönüllü açıkça iş ister. Böylece arayüzdeki "iş talebi"
+  // ile koordinatöre bildirilen available durumu aynı yaşam döngüsünü izler.
+  private available = false;
   private lastMsgAt = 0;
   private heartbeatMs = 5000;
   private done = 0;
   private watchdog: ReturnType<typeof setInterval> | null = null;
+  private connectionTimer: ReturnType<typeof setTimeout> | null = null;
   private cooldownMs: number;
 
   constructor(private cfg: VolunteerConfig, private set: (u: Partial<VolunteerUi>) => void) {
@@ -82,6 +92,7 @@ class VolunteerController {
   stop() {
     this.stopped = true;
     if (this.watchdog) clearInterval(this.watchdog);
+    if (this.connectionTimer) clearTimeout(this.connectionTimer);
     this.send({ type: "bye", reason: "kullanıcı durdurdu" });
     this.ws?.close(1000);
     this.client.terminate();
@@ -89,10 +100,24 @@ class VolunteerController {
   }
 
   private connect() {
-    this.set({ conn: "bağlanıyor…", connCls: "warn" });
-    const ws = new WebSocket(wsUrl());
+    const endpoint = wsUrl();
+    this.set({ conn: "bağlanıyor…", connCls: "warn", state: "koordinatöre bağlanıyor" });
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(endpoint);
+    } catch {
+      this.set({ conn: "geçersiz WS adresi", connCls: "err", state: endpoint });
+      return;
+    }
     this.ws = ws;
+    this.connectionTimer = setTimeout(() => {
+      if (ws.readyState === WebSocket.CONNECTING) {
+        this.set({ conn: "bağlantı zaman aşımı", connCls: "err", state: `${endpoint} yanıt vermedi` });
+        ws.close();
+      }
+    }, 8000);
     ws.onopen = () => {
+      if (this.connectionTimer) clearTimeout(this.connectionTimer);
       this.backoffMs = 1000;
       this.lastMsgAt = Date.now();
       const hello: Record<string, unknown> = {
@@ -102,15 +127,29 @@ class VolunteerController {
         deviceClass: deviceClass(),
         impls: [this.cfg.impl ?? "wasm"],
       };
-      const id = lsGet("vc.workerId");
+      const id = this.cfg.workerId ?? lsGet("vc.workerId");
       if (id) hello.workerId = id;
       if (this.cfg.wallet) hello.wallet = this.cfg.wallet;
       this.send(hello);
     };
-    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data));
+    ws.onmessage = (e) => {
+      try {
+        this.onMessage(JSON.parse(e.data));
+      } catch {
+        this.set({ conn: "protokol hatası", connCls: "err", state: "Koordinatörden geçersiz mesaj alındı" });
+      }
+    };
+    ws.onerror = () => {
+      this.set({ conn: "bağlantı kurulamadı", connCls: "err", state: `${endpoint} erişilemiyor` });
+    };
     ws.onclose = () => {
+      if (this.connectionTimer) clearTimeout(this.connectionTimer);
       if (this.ws !== ws) return;
-      this.set({ conn: this.stopped ? "durduruldu" : `koptu, ${Math.round(this.backoffMs / 1000)} sn sonra yeniden`, connCls: "err" });
+      this.set({
+        conn: this.stopped ? "durduruldu" : `koptu, ${Math.round(this.backoffMs / 1000)} sn sonra yeniden`,
+        connCls: "err",
+        state: this.stopped ? "—" : `${endpoint} yeniden denenecek`,
+      });
       if (this.stopped) return;
       setTimeout(() => !this.stopped && this.connect(), this.backoffMs);
       this.backoffMs = Math.min(30000, this.backoffMs * 2);
@@ -134,8 +173,8 @@ class VolunteerController {
       case "welcome": {
         this.heartbeatMs = Number(msg.heartbeatMs ?? 5000);
         if (typeof msg.workerId === "string") lsSet("vc.workerId", msg.workerId);
-        this.set({ conn: "bağlı", connCls: "ok", workerId: String(msg.workerId ?? "—"), state: this.available ? "boşta, görev bekleniyor" : "ara veriyor" });
-        if (!this.available) this.send({ type: "status", available: false });
+        this.set({ conn: "bağlı", connCls: "ok", workerId: String(msg.workerId ?? "—"), state: "iş talebi gönderiliyor" });
+        this.setAvailable(true);
         break;
       }
       case "ping":

@@ -28,6 +28,8 @@ const API_PATHS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Monorepo kökü ve frontend kendi lockfile'larına sahip; tracing sınırını açıkça frontend'e sabitle.
+  outputFileTracingRoot: process.cwd(),
   output: isDev ? undefined : "export",
   images: { unoptimized: true },
   // rewrites yalnızca dev'de tanımlanır; export build'de uyarı üretmesin diye prod'da hiç eklenmez.

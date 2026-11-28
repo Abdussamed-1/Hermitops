@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { StepsTimeline } from "@/components/StepsTimeline";
 import { JobView } from "@/components/JobView";
+import { WorkersPanel } from "@/components/WorkersPanel";
 import { usdc } from "@/lib/utils";
+import { BriefcaseBusiness } from "lucide-react";
 
 const SCHEDULERS = ["fifo", "fastest", "reputation"];
 const VERIFIERS = ["accept_first", "fixed2", "fixed3", "adaptive"];
@@ -114,9 +116,10 @@ export default function PanelPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Demo paneli</h1>
-        <p className="text-muted-foreground">Örnek bir iş akışı seç, teklif al ve x402 ile Devnet USDC ödeyerek gönder.</p>
+      <div className="space-y-2">
+        <span className="eyebrow"><BriefcaseBusiness /> Operatör çalışma alanı</span>
+        <h1 className="text-3xl font-semibold tracking-[-0.03em]">İş oluştur ve dağıt</h1>
+        <p className="max-w-2xl text-muted-foreground">Bir iş akışı seç, maliyet teklifini gör ve işi uygun gönüllülere dağıtılmak üzere koordinatöre gönder.</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -186,6 +189,8 @@ export default function PanelPage() {
           </CardContent>
         </Card>
       </div>
+
+      <WorkersPanel />
 
       {jobId && <JobView jobId={jobId} />}
     </div>

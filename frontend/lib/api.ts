@@ -1,7 +1,7 @@
 // Coordinator HTTP API için tipli sarmalayıcılar.
 // Üretimde (statik export, coordinator sunar) ve dev'de (next rewrites vekili) API same-origin'dir;
 // bu yüzden taban yol boştur ("/..."). Gerekirse NEXT_PUBLIC_COORDINATOR_URL ile override edilebilir.
-const BASE = process.env.NEXT_PUBLIC_COORDINATOR_URL ?? "";
+const BASE = (process.env.NEXT_PUBLIC_COORDINATOR_URL ?? "").replace(/\/$/, "");
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
@@ -97,6 +97,21 @@ export interface ExampleSummary {
   tasks: number;
 }
 
+export interface Worker {
+  id: string;
+  busy: boolean;
+  available: boolean;
+  reputation: number;
+  trusted: boolean;
+  flagged: boolean;
+  caught: number;
+  deviceClass: string;
+  wallet: string | null;
+  speedEma?: number | null;
+  lastSeen?: number;
+  doing: { spot: boolean; jobId: string | null; task?: string | null; module?: string | null } | null;
+}
+
 // Sunucu alıcısı (/demo/buy) ve Phantom akışının ortak adım biçimi.
 export interface BuyStep {
   t: number;
@@ -123,6 +138,7 @@ export const api = {
   job: (id: string) => req<Job>(`/jobs/${id}`),
   replicas: (id: string) => req<Replica[]>(`/jobs/${id}/replicas`),
   modules: () => req<{ bundleHash: string; modules: unknown[] }>("/modules"),
+  workers: () => req<Worker[]>("/workers"),
   demoInfo: () => req<DemoInfo>("/demo/info"),
   demoBuy: (dag: unknown, query = "") => req<ServerBuyResult>(`/demo/buy${query}`, { method: "POST", body: JSON.stringify(dag) }),
 

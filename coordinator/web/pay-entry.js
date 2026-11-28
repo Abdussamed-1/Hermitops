@@ -86,6 +86,12 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
     // Kriptik "filtered out by policies" yerine ne yapılacağını söyleyen bir mesaj veririz.
     const msg = String(e?.message ?? e);
     const fmt = (atomic) => (atomic / 1e6).toLocaleString("tr-TR", { minimumFractionDigits: 6 });
+    if (/create payment payload.*(?:404|not found)/i.test(msg) || /HTTP error \(404\)/i.test(msg)) {
+      throw new Error("Ödeme RPC vekili bulunamadı. Coordinator eski bir sürümle çalışıyor olabilir; coordinator'ı yeniden başlatıp tekrar deneyin.");
+    }
+    if (/create payment payload.*(?:502|fetch failed)/i.test(msg) || /HTTP error \(502\)/i.test(msg)) {
+      throw new Error("Solana Devnet RPC'ye ulaşılamadı. Bağlantınızı kontrol edin veya coordinator için SOLANA_RPC_URL tanımlayıp yeniden başlatın.");
+    }
     if (/filtered out by policies/i.test(msg)) {
       if (required && required.amountAtomic > Number(maxAtomic)) {
         throw new Error(`Gerekli tutar ${fmt(required.amountAtomic)} USDC, bütçenizi (${fmt(Number(maxAtomic))} USDC) aşıyor. Bütçeyi en az ${fmt(required.amountAtomic)} USDC yapıp tekrar deneyin.`);

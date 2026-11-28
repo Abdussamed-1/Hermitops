@@ -380,7 +380,10 @@ export class Coordinator {
 
   workerConnected(conn: WorkerConn, hello: { workerId?: string; userAgent?: string; deviceClass?: string; wallet?: string }): string {
     let id = hello.workerId;
-    if (!id || this.workers.has(id)) id = `w_${randomUUID().slice(0, 8)}`;
+    if (!id || this.workers.has(id)) {
+      do id = `w_${randomUUID()}`;
+      while (this.workers.has(id));
+    }
     const now = Date.now();
     const stored = this.db.all("SELECT alpha, beta, speed_ema, wallet FROM workers WHERE id = ?", id)[0];
     const w: Worker = {

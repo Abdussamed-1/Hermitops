@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { OperatorNav } from "@/components/OperatorNav";
+import { Command, HeartHandshake } from "lucide-react";
+
+// Operatör alanı: panel + kontrol + kıyas için dashboard düzeni (gönüllü alanından ayrı).
+export default function OperatorLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="operator-shell min-h-screen">
+      <header className="sticky top-0 z-30 border-b border-white/5 bg-background/80 backdrop-blur-xl">
+        <div className="container flex h-16 items-center justify-between">
+          <Link href="/panel" className="flex items-center gap-3 font-semibold tracking-tight">
+            <span className="brand-mark brand-mark-operator"><Command size={17} /></span>
+            HermitOps <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Operatör</span>
+          </Link>
+          <Link href="/" className="inline-flex items-center gap-2 rounded-full border bg-card/60 px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground"><HeartHandshake size={16} /> Gönüllü paneli</Link>
+        </div>
+      </header>
+      <div className="container grid gap-6 py-6 md:grid-cols-[14rem_1fr] md:py-8">
+        <aside className="md:sticky md:top-24 md:self-start">
+          <OperatorNav />
+        </aside>
+        <div className="min-w-0">{children}</div>
+      </div>
+    </div>
+  );
+}

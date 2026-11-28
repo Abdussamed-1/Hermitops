@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 220 30% 98%;
+  --foreground: 222 38% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 38% 11%;
+  --primary: 158 70% 36%;
+  --primary-foreground: 160 40% 98%;
+  --secondary: 220 20% 94%;
+  --secondary-foreground: 222 20% 20%;
+  --muted: 220 20% 95%;
+  --muted-foreground: 216 15% 43%;
+  --accent: 158 42% 93%;
+  --accent-foreground: 160 72% 24%;
+  --destructive: 0 72% 48%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 218 22% 88%;
+  --input: 218 22% 84%;
+  --ring: 158 70% 36%;
+  --radius: 0.9rem;
+}
+
+.dark {
+  --background: 222 38% 7%;
+  --foreground: 210 24% 96%;
+  --card: 222 31% 10%;
+  --card-foreground: 210 20% 96%;
+  --primary: 158 67% 48%;
+  --primary-foreground: 222 30% 8%;
+  --secondary: 217 18% 18%;
+  --secondary-foreground: 210 20% 92%;
+  --muted: 217 18% 16%;
+  --muted-foreground: 215 16% 62%;
+  --accent: 158 34% 17%;
+  --accent-foreground: 158 66% 72%;
+  --destructive: 0 62% 52%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 217 18% 20%;
+  --input: 217 18% 22%;
+  --ring: 172 65% 48%;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "rlig" 1, "calt" 1;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: hsl(var(--primary) / 0.25);
+}
+
+.volunteer-shell,
+.operator-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.volunteer-shell::before,
+.operator-shell::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+  background:
+    radial-gradient(circle at 8% 4%, hsl(var(--primary) / 0.12), transparent 29rem),
+    radial-gradient(circle at 88% 18%, hsl(191 88% 48% / 0.08), transparent 26rem);
+}
+
+.operator-shell::before {
+  background:
+    linear-gradient(hsl(var(--border) / 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--border) / 0.22) 1px, transparent 1px),
+    radial-gradient(circle at 72% 8%, hsl(var(--primary) / 0.1), transparent 34rem);
+  background-size: 42px 42px, 42px 42px, auto;
+  mask-image: linear-gradient(to bottom, black, transparent 75%);
+}
+
+.brand-mark {
+  display: inline-flex;
+  height: 2rem;
+  width: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.7rem;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  box-shadow: 0 10px 30px hsl(var(--primary) / 0.25);
+}
+
+.brand-mark-operator {
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 10px 30px hsl(222 50% 5% / 0.12);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid hsl(var(--primary) / 0.25);
+  border-radius: 999px;
+  padding: 0.4rem 0.7rem;
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.08);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.eyebrow svg,
+.feature-line svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.feature-line {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9rem;
+}
+
+.feature-line svg {
+  color: hsl(var(--primary));
+}
+
+.glass-card {
+  background: hsl(var(--card) / 0.78);
+  box-shadow: 0 24px 80px hsl(222 50% 5% / 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.metric-card {
+  border: 1px solid hsl(var(--border) / 0.75);
+  border-radius: 0.8rem;
+  background: hsl(var(--background) / 0.58);
+  padding: 0.9rem;
+  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+.metric-card:hover {
+  transform: translateY(-2px);
+  border-color: hsl(var(--primary) / 0.35);
+  background: hsl(var(--card) / 0.78);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-soft { animation: pulse-soft 2.6s ease-in-out infinite; }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0); }
+  50% { box-shadow: 0 0 0 8px hsl(var(--primary) / 0.08); }
+}

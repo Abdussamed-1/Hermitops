@@ -3,8 +3,14 @@
 // bu yüzden taban yol boştur ("/..."). Gerekirse NEXT_PUBLIC_COORDINATOR_URL ile override edilebilir.
 const BASE = (process.env.NEXT_PUBLIC_COORDINATOR_URL ?? "").replace(/\/$/, "");
 
+/** Coordinator üzerindeki mutlak/aynı-origin URL. Ödeme katmanı da bu adresi kullanır. */
+export function coordinatorUrl(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${BASE}${normalized}`;
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(coordinatorUrl(path), {
     ...init,
     headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
   });

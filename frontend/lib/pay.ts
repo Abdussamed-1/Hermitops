@@ -8,6 +8,7 @@ import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
 import { ExactSvmScheme } from "@x402/svm/exact/client";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { PublicKey, VersionedTransaction, VersionedMessage } from "@solana/web3.js";
+import { coordinatorUrl } from "@/lib/api";
 
 const SOLANA_DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 const DEVNET_USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
@@ -135,7 +136,9 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
       /* panel yoksa yok say */
     }
   };
-  const rpcUrl = typeof location !== "undefined" ? new URL("/solana-rpc", location.href).href : "https://api.devnet.solana.com";
+  const rpcUrl = typeof location !== "undefined"
+    ? new URL(coordinatorUrl("/solana-rpc"), location.href).href
+    : "https://api.devnet.solana.com";
   const signer = phantomSigner(provider, address) as unknown as SchemeSigner;
   const client = new x402Client()
     .register("solana:*", new ExactSvmScheme(signer, { rpcUrl }))

@@ -175,16 +175,24 @@ function trustedLocalCaller(req: IncomingMessage): boolean {
 // tablosunda. İsteğin Clerk oturum token'ı Supabase'e iletilir; RLS yalnızca çağıranın kendi
 // satırını döndürür (third-party auth token'ı Supabase doğrular). Ek kütüphane/servis anahtarı yok.
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+// Yeni Supabase projelerinde `sb_publishable_...` anahtarı kullanılır. Railway'deki sunucu adı
+// önceliklidir; eski anon/public JWT adları mevcut deployment'lar için fallback olarak kalır.
+const SUPABASE_PUBLIC_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY ??
+  process.env.SUPABASE_PUBLIC_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.SUPABASE_ANON_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+  "";
 
 async function authenticatedOperator(req: IncomingMessage): Promise<boolean> {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
+  if (!SUPABASE_URL || !SUPABASE_PUBLIC_KEY) return false;
   const auth = req.headers["authorization"];
   if (typeof auth !== "string" || !/^Bearer\s+\S/.test(auth)) return false;
   try {
     // active=eq.true: self-read RLS satırı döndürse bile devre dışı operatör burada elenir.
     const r = await fetch(`${SUPABASE_URL}/rest/v1/operators?select=role&active=eq.true`, {
-      headers: { apikey: SUPABASE_ANON_KEY, authorization: auth },
+      headers: { apikey: SUPABASE_PUBLIC_KEY, authorization: auth },
       signal: AbortSignal.timeout(5_000),
     });
     if (!r.ok) return false;
@@ -206,7 +214,8 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
-    "access-control-allow-headers": "content-type, payment-signature, x-payment",
+    "access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
+    "access-control-allow-headers": "content-type, authorization, payment-signature, x-payment",
     "access-control-expose-headers": "payment-required, payment-response",
     ...headers,
   });

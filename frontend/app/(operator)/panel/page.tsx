@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, type AgentInfo, type BuyStep, type DemoInfo, type ExampleSummary, type Plan, type Quote } from "@/lib/api";
+import { api, coordinatorUrl, type AgentInfo, type BuyStep, type DemoInfo, type ExampleSummary, type Plan, type Quote } from "@/lib/api";
 import { hermitPay } from "@/lib/pay";
 import { connectPhantom } from "@/lib/phantom";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,7 @@ export default function ConsolePage() {
       const { provider, address } = await connectPhantom();
       const out = await hermitPay({
         provider, address, maxAtomic: BigInt(Math.round(Number(budget) * 1e6)),
-        url: `/jobs${readyQuery()}`, body: JSON.stringify(dag),
+        url: coordinatorUrl(`/jobs${readyQuery()}`), body: JSON.stringify(dag),
         onStep: (s) => { collected.push(s); setSteps([...collected]); },
       });
       if (out.ok && out.jobId) setJobId(out.jobId); else setError(out.error ?? `durum ${out.status}`);
@@ -111,7 +111,7 @@ export default function ConsolePage() {
       const { provider, address } = await connectPhantom();
       const out = await hermitPay({
         provider, address, maxAtomic: BigInt(plan.maxAtomic),
-        url: `/jobs${planQuery(plan)}`, body: JSON.stringify(plan.dag),
+        url: coordinatorUrl(`/jobs${planQuery(plan)}`), body: JSON.stringify(plan.dag),
         onStep: (s) => { collected.push(s); setSteps([...collected]); },
       });
       if (out.ok && out.jobId) setJobId(out.jobId); else setError(out.error ?? `durum ${out.status}`);

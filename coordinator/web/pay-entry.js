@@ -85,12 +85,26 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
     // En sık hata: işin gerektirdiği tutar bütçeyi aşınca client politikası tüm gereksinimleri eler.
     // Kriptik "filtered out by policies" yerine ne yapılacağını söyleyen bir mesaj veririz.
     const msg = String(e?.message ?? e);
+    const encodedSolanaDetail = msg.match(/'([A-Za-z0-9+/=]{20,})'/)?.[1];
+    let solanaDetail = "";
+    if (encodedSolanaDetail) {
+      try {
+        solanaDetail = decodeURIComponent(atob(encodedSolanaDetail));
+      } catch {
+        // SDK ayrıntısı okunamıyorsa asıl hata mesajıyla devam et.
+      }
+    }
+    const rpcGatewayError = /Solana error #8100002/i.test(msg)
+      && /(?:statusCode|code)=(?:429|5\d\d)|Bad Gateway/i.test(solanaDetail);
     const fmt = (atomic) => (atomic / 1e6).toLocaleString("tr-TR", { minimumFractionDigits: 6 });
     if (/create payment payload.*(?:404|not found)/i.test(msg) || /HTTP error \(404\)/i.test(msg)) {
       throw new Error("Ödeme RPC vekili bulunamadı. Coordinator eski bir sürümle çalışıyor olabilir; coordinator'ı yeniden başlatıp tekrar deneyin.");
     }
-    if (/create payment payload.*(?:502|fetch failed)/i.test(msg) || /HTTP error \(502\)/i.test(msg)) {
-      throw new Error("Solana Devnet RPC'ye ulaşılamadı. Bağlantınızı kontrol edin veya coordinator için SOLANA_RPC_URL tanımlayıp yeniden başlatın.");
+    if (rpcGatewayError || /create payment payload.*(?:502|fetch failed)/i.test(msg) || /HTTP error \(502\)/i.test(msg)) {
+      throw new Error("Solana Devnet RPC geçidi geçici olarak yanıt vermedi. Coordinator yedek RPC'ye geçecek; lütfen bir kez daha deneyin.");
+    }
+    if (/create payment payload.*429|HTTP error \(429\)|Too Many Requests/i.test(msg)) {
+      throw new Error("Solana Devnet RPC istek sınırına ulaştı. Coordinator otomatik yeniden denedi; birkaç saniye bekleyip tekrar deneyin.");
     }
     if (/filtered out by policies/i.test(msg)) {
       if (required && required.amountAtomic > Number(maxAtomic)) {

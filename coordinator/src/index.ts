@@ -60,8 +60,8 @@ if (server.payments) {
     ? `Worker ödemeleri: açık (Devnet, ${process.env.RPC_URL ?? DEVNET_RPC_URL}; platform cüzdanından)`
     : "Worker ödemeleri: plan yazılır, gönderim kapalı (PAYOUTS=1 ile açılır)");
 }
-console.log(`Kontrol merkezi: ${server.url}/kontrol  (ajan: ${server.agent.usesLlm ? `LLM, ${process.env.AGENT_MODEL ?? "claude-sonnet-5-5"}` : "kural tabanlı; LLM için ANTHROPIC_API_KEY"})`);
-console.log(`Demo paneli: ${server.url}/panel` + (server.demo.buyer ? " (alıcı hazır; yalnızca bu makineden ödeme yapar)" : ""));
+console.log(`Operatör konsolu: ${server.url}/panel  (ajan: ${server.agent.usesLlm ? `LLM, ${process.env.AGENT_MODEL ?? "claude-sonnet-5-5"}` : "kural tabanlı; LLM için ANTHROPIC_API_KEY"})`
+  + (server.demo.buyer ? "; sunucu alıcısı hazır (yalnızca bu makineden)" : ""));
 
 const shutdown = async () => {
   await server.close();

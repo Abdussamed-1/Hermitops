@@ -1,0 +1,23 @@
+# Bağımlılıklar imaj içinde yeniden kurulur
+**/node_modules
+
+# Git ve Rust/wasm derleme çıktıları
+.git
+target
+
+# Ön yüz tümüyle Vercel'de; koordinatör workspace'i değil, imaja hiç gerekmez.
+# (Koordinatörün ihtiyaç duyduğu pkg/ ve shared/ kök düzeydedir, bunlar KALIR.)
+frontend
+
+# Yerel SQLite veritabanı (sunucuda yeniden oluşur / kalıcı disk kullanılır)
+**/*.db
+**/*.db-shm
+**/*.db-wal
+
+# SIRLAR — asla imaja gömülmez; Render'da env değişkeni olarak girilir
+.env
+**/.env
+**/.env.local
+**/.env.*.local
+
+*.log

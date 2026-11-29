@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, type BuyStep, type ExampleSummary, type Quote, type DemoInfo } from "@/lib/api";
+import { api, type AgentInfo, type BuyStep, type DemoInfo, type ExampleSummary, type Plan, type Quote } from "@/lib/api";
 import { hermitPay } from "@/lib/pay";
 import { connectPhantom } from "@/lib/phantom";
 import { Button } from "@/components/ui/button";
@@ -8,200 +8,244 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { DagGraph, type Dag } from "@/components/DagGraph";
 import { StepsTimeline } from "@/components/StepsTimeline";
 import { JobView } from "@/components/JobView";
 import { WorkersPanel } from "@/components/WorkersPanel";
-import { usdc } from "@/lib/utils";
-import { BriefcaseBusiness } from "lucide-react";
+import { useOperatorContext } from "@/components/OperatorGate";
+import { usdc, cn } from "@/lib/utils";
+import { BriefcaseBusiness, ScanSearch, Sparkles, Workflow } from "lucide-react";
 
 const SCHEDULERS = ["fifo", "fastest", "reputation"];
-const VERIFIERS = ["accept_first", "fixed2", "fixed3", "adaptive"];
+const VERIFIERS = ["adaptive", "fixed2", "fixed3", "accept_first"];
+type Mode = "ready" | "agent";
 
-export default function PanelPage() {
-  const [examples, setExamples] = useState<ExampleSummary[]>([]);
-  const [name, setName] = useState("");
-  const [dag, setDag] = useState<unknown>(null);
+export default function ConsolePage() {
+  const { operator } = useOperatorContext();
+  const [mode, setMode] = useState<Mode>("ready");
+
+  // Ortak
   const [scheduler, setScheduler] = useState("reputation");
   const [verifier, setVerifier] = useState("adaptive");
   const [budget, setBudget] = useState("0.5");
-  const [quote, setQuote] = useState<Quote | null>(null);
   const [steps, setSteps] = useState<BuyStep[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [demo, setDemo] = useState<DemoInfo | null>(null);
+  const [agentInfo, setAgentInfo] = useState<AgentInfo | null>(null);
+
+  // Hazır iş akışı
+  const [examples, setExamples] = useState<ExampleSummary[]>([]);
+  const [name, setName] = useState("");
+  const [dag, setDag] = useState<unknown>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
+
+  // Akıllı plan
+  const [prompt, setPrompt] = useState("üç görseli bulanıklaştır, bir matris çarp, sonuçları özetle");
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [planning, setPlanning] = useState(false);
 
   useEffect(() => {
-    api.examples().then((e) => {
-      setExamples(e);
-      if (e[0]) setName(e[0].name);
-    }).catch((err) => setError(err.message));
+    api.examples().then((e) => { setExamples(e); if (e[0]) setName(e[0].name); }).catch((err) => setError(err.message));
     api.demoInfo().then(setDemo).catch(() => {});
+    api.agent.info().then(setAgentInfo).catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!name) return;
-    setQuote(null);
-    setDag(null);
+    setQuote(null); setDag(null);
     api.example(name).then(setDag).catch((err) => setError(err.message));
   }, [name]);
 
-  const query = () => {
-    const q = new URLSearchParams({ scheduler, verifier });
-    return `?${q.toString()}`;
-  };
+  function reset() { setSteps([]); setError(null); setJobId(null); }
+  const readyQuery = () => `?${new URLSearchParams({ scheduler, verifier }).toString()}`;
 
+  // ---- Hazır iş akışı ----
   async function getQuote() {
     if (!dag) return;
     setError(null);
-    try {
-      const { quote } = await api.quote(dag, query());
-      setQuote(quote);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+    try { setQuote((await api.quote(dag, readyQuery())).quote); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }
-
-  async function payServer() {
+  async function readyPayPhantom() {
     if (!dag) return;
-    reset();
-    setPending(true);
-    try {
-      const b = Number(budget);
-      const res = await api.demoBuy(dag, `${query()}&maxUsdc=${b}`);
-      setSteps(res.steps ?? []);
-      if (res.ok && res.jobId) setJobId(res.jobId);
-      else setError(res.error ?? `durum ${res.status}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function payPhantom() {
-    if (!dag) return;
-    reset();
-    setPending(true);
+    reset(); setPending(true);
     const collected: BuyStep[] = [];
     try {
       const { provider, address } = await connectPhantom();
       const out = await hermitPay({
-        provider,
-        address,
-        maxAtomic: BigInt(Math.round(Number(budget) * 1e6)),
-        url: `/jobs${query()}`,
-        body: JSON.stringify(dag),
-        onStep: (s) => {
-          collected.push(s);
-          setSteps([...collected]);
-        },
+        provider, address, maxAtomic: BigInt(Math.round(Number(budget) * 1e6)),
+        url: `/jobs${readyQuery()}`, body: JSON.stringify(dag),
+        onStep: (s) => { collected.push(s); setSteps([...collected]); },
       });
-      if (out.ok && out.jobId) setJobId(out.jobId);
-      else setError(out.error ?? `durum ${out.status}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setPending(false);
-    }
+      if (out.ok && out.jobId) setJobId(out.jobId); else setError(out.error ?? `durum ${out.status}`);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); }
+  }
+  async function readyPayServer() {
+    if (!dag) return;
+    reset(); setPending(true);
+    try {
+      const res = await api.demoBuy(dag, `${readyQuery()}&maxUsdc=${Number(budget)}`);
+      setSteps(res.steps ?? []);
+      if (res.ok && res.jobId) setJobId(res.jobId); else setError(res.error ?? `durum ${res.status}`);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); }
   }
 
-  function reset() {
-    setSteps([]);
-    setError(null);
-    setJobId(null);
+  // ---- Akıllı plan ----
+  async function makePlan() {
+    setError(null); setPlan(null); reset(); setPlanning(true);
+    try { setPlan(await api.agent.plan({ prompt, maxUsdc: Number(budget), verifier })); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPlanning(false); }
+  }
+  const planQuery = (p: Plan) => `?${new URLSearchParams({ ...p.options, source: "agent" }).toString()}`;
+  async function planPayPhantom() {
+    if (!plan) return;
+    reset(); setPending(true);
+    const collected: BuyStep[] = [];
+    try {
+      const { provider, address } = await connectPhantom();
+      const out = await hermitPay({
+        provider, address, maxAtomic: BigInt(plan.maxAtomic),
+        url: `/jobs${planQuery(plan)}`, body: JSON.stringify(plan.dag),
+        onStep: (s) => { collected.push(s); setSteps([...collected]); },
+      });
+      if (out.ok && out.jobId) setJobId(out.jobId); else setError(out.error ?? `durum ${out.status}`);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); }
+  }
+  async function planApproveServer() {
+    if (!plan) return;
+    reset(); setPending(true);
+    try {
+      const out = await api.agent.approve(plan.planId);
+      if (out.jobId) setJobId(out.jobId); else setError("Onay beklenen işi döndürmedi.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); }
   }
 
+  const activeDag = mode === "ready" ? (dag as Dag | null) : (plan ? (plan.dag as unknown as Dag) : null);
   const overBudget = quote != null && quote.capAtomic > Math.round(Number(budget) * 1e6);
 
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <span className="eyebrow"><BriefcaseBusiness /> Operatör çalışma alanı</span>
-        <h1 className="text-3xl font-semibold tracking-[-0.03em]">İş oluştur ve dağıt</h1>
-        <p className="max-w-2xl text-muted-foreground">Bir iş akışı seç, maliyet teklifini gör ve işi uygun gönüllülere dağıtılmak üzere koordinatöre gönder.</p>
+        <span className="eyebrow"><Workflow /> Operatör konsolu</span>
+        <h1 className="text-3xl font-semibold tracking-[-0.03em]">İş oluştur, öde ve dağıt</h1>
+        <p className="max-w-3xl text-muted-foreground">
+          Hazır bir iş akışı seç ya da doğal dilde tarif et; ajan grafı kursun. Teklifi gör, Phantom ile öde;
+          hileci tespiti ve ödeme/iade zincirde kesinleşsin.
+          {operator && <span className="ml-1 text-xs">· {operator.display_name ?? operator.email ?? "operatör"}{operator.role === "admin" ? " (admin)" : ""}</span>}
+        </p>
+      </div>
+
+      {/* Mod seçici: iki ayrı sayfa yerine tek konsolda iki giriş yolu. */}
+      <div className="inline-flex rounded-xl border bg-card/50 p-1">
+        <ModeTab active={mode === "ready"} onClick={() => setMode("ready")} icon={BriefcaseBusiness} label="Hazır iş akışı" />
+        <ModeTab active={mode === "agent"} onClick={() => setMode("agent")} icon={Sparkles} label="Akıllı plan"
+          hint={agentInfo ? (agentInfo.llm ? "LLM" : "kural tabanlı") : undefined} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>İş akışı</CardTitle>
-          </CardHeader>
+          <CardHeader><CardTitle>{mode === "ready" ? "İş akışı" : "Görev"}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Örnek DAG">
-                <Select value={name} onChange={(e) => setName(e.target.value)}>
-                  {examples.map((ex) => (
-                    <option key={ex.name} value={ex.name}>
-                      {ex.name} ({ex.tasks} görev)
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Bütçe (USDC)">
-                <Input type="number" min="0.001" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} />
-              </Field>
-              <Field label="Zamanlayıcı">
-                <Select value={scheduler} onChange={(e) => setScheduler(e.target.value)}>
-                  {SCHEDULERS.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Doğrulayıcı">
-                <Select value={verifier} onChange={(e) => setVerifier(e.target.value)}>
-                  {VERIFIERS.map((v) => (
-                    <option key={v} value={v}>{v}</option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={getQuote} disabled={!dag || pending}>Teklif al</Button>
-              <Button onClick={payPhantom} disabled={!dag || pending}>Phantom ile öde</Button>
-              {demo?.buyerAvailable && (
-                <Button variant="secondary" onClick={payServer} disabled={!dag || pending}>Öde ve gönder (sunucu)</Button>
-              )}
-            </div>
-
-            {quote && (
-              <div className="rounded-md border p-3">
-                <div className="text-2xl font-semibold tabular-nums">{usdc(quote.capAtomic)}</div>
-                <div className="text-xs text-muted-foreground">üst sınır (gerçekleşen genelde daha düşük; fark iade edilir)</div>
-                {overBudget && <div className="mt-1 text-xs text-destructive">Üst sınır bütçeyi aşıyor — bütçeyi en az {usdc(quote.capAtomic)} yapın.</div>}
-              </div>
+            {mode === "ready" ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Örnek DAG">
+                    <Select value={name} onChange={(e) => setName(e.target.value)}>
+                      {examples.map((ex) => (<option key={ex.name} value={ex.name}>{ex.name} ({ex.tasks} görev)</option>))}
+                    </Select>
+                  </Field>
+                  <Field label="Bütçe (USDC)"><Input type="number" min="0.001" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
+                  <Field label="Zamanlayıcı">
+                    <Select value={scheduler} onChange={(e) => setScheduler(e.target.value)}>
+                      {SCHEDULERS.map((s) => (<option key={s} value={s}>{s}</option>))}
+                    </Select>
+                  </Field>
+                  <Field label="Doğrulayıcı">
+                    <Select value={verifier} onChange={(e) => setVerifier(e.target.value)}>
+                      {VERIFIERS.map((v) => (<option key={v} value={v}>{v}</option>))}
+                    </Select>
+                  </Field>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={getQuote} disabled={!dag || pending}>Teklif al</Button>
+                  <Button onClick={readyPayPhantom} disabled={!dag || pending}>Phantom ile öde</Button>
+                  {demo?.buyerAvailable && <Button variant="secondary" onClick={readyPayServer} disabled={!dag || pending}>Öde ve gönder (sunucu)</Button>}
+                </div>
+                {quote && (
+                  <div className="rounded-md border p-3">
+                    <div className="text-2xl font-semibold tabular-nums">{usdc(quote.capAtomic)}</div>
+                    <div className="text-xs text-muted-foreground">üst sınır (gerçekleşen genelde daha düşük; fark iade edilir)</div>
+                    {overBudget && <div className="mt-1 text-xs text-destructive">Üst sınır bütçeyi aşıyor — bütçeyi en az {usdc(quote.capAtomic)} yapın.</div>}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <Field label="Doğal dil görev">
+                  <textarea
+                    className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Bütçe (USDC)"><Input type="number" min="0.001" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
+                  <Field label="Doğrulayıcı">
+                    <Select value={verifier} onChange={(e) => setVerifier(e.target.value)}>
+                      {VERIFIERS.map((v) => (<option key={v} value={v}>{v}</option>))}
+                    </Select>
+                  </Field>
+                </div>
+                <Button onClick={makePlan} disabled={planning || !prompt.trim()}>{planning ? "Planlanıyor…" : "Planı oluştur"}</Button>
+                {plan && (
+                  <div className="space-y-2 rounded-md border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium">{plan.dag.tasks.length} görevlik iş akışı</span>
+                      <Badge variant={plan.withinBudget ? "success" : "destructive"}>üst sınır {usdc(plan.quote.capAtomic)}</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{plan.explanation}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button size="sm" onClick={planPayPhantom} disabled={pending || !plan.withinBudget}>Phantom ile öde</Button>
+                      {agentInfo?.buyerAvailable && <Button size="sm" variant="secondary" onClick={planApproveServer} disabled={pending || !plan.withinBudget}>Onayla (sunucu)</Button>}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
             {error && !steps.length && <p className="text-sm text-destructive">{error}</p>}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Ödeme akışı</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {steps.length === 0 && !pending ? (
-              <p className="text-sm text-muted-foreground">Ödeme başlatınca x402 adımları (402 → imza → kesinleşme) burada görünür.</p>
-            ) : (
-              <StepsTimeline steps={steps} pending={pending} error={error} />
-            )}
-          </CardContent>
+          <CardHeader><CardTitle>Graf</CardTitle></CardHeader>
+          <CardContent><DagGraph dag={activeDag} /></CardContent>
         </Card>
       </div>
 
-      <WorkersPanel />
+      {(steps.length > 0 || pending) && (
+        <Card>
+          <CardHeader><CardTitle>Ödeme akışı</CardTitle></CardHeader>
+          <CardContent><StepsTimeline steps={steps} pending={pending} error={error} /></CardContent>
+        </Card>
+      )}
 
+      <WorkersPanel />
       {jobId && <JobView jobId={jobId} />}
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function ModeTab({ active, onClick, icon: Icon, label, hint }: { active: boolean; onClick: () => void; icon: typeof ScanSearch; label: string; hint?: string }) {
   return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
+    <button type="button" onClick={onClick}
+      className={cn("inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition", active ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}>
+      <Icon size={16} /> {label}
+      {hint && <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", active ? "bg-primary-foreground/20" : "bg-muted")}>{hint}</span>}
+    </button>
   );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
 }

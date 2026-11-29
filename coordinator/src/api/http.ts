@@ -13,6 +13,132 @@ import type { AgentPlanner } from "../agent/planner.ts";
 
 const EXAMPLES_DIR = join(REPO_ROOT, "shared", "examples");
 
+/**
+ * Solana RPC yapılandırması sunucuda kalır. QuickNode tokenı URL'ye yazılmadan x-token
+ * başlığıyla iletilebilir. Türkçe İ içeren ilk prototip adlarını geçiş için kabul ediyoruz;
+ * yeni kurulumlarda ASCII QUICKNODE_* adları kullanılmalı.
+ */
+interface SolanaRpcTarget {
+  url: string;
+  token: string | null;
+}
+
+const DEVNET_RPC_FALLBACK = "https://solana-devnet.api.onfinality.io/public";
+const RPC_CIRCUIT_MS = 60_000;
+const RPC_FALLBACK_GAP_MS = 1_100;
+const rpcCircuitUntil = new Map<string, number>();
+const rpcCache = new Map<string, { expiresAt: number; status: number; text: string }>();
+const rpcInflight = new Map<string, Promise<{ status: number; text: string }>>();
+let rpcFallbackQueue: Promise<void> = Promise.resolve();
+let rpcFallbackNextAt = 0;
+
+function solanaRpcTargets(): SolanaRpcTarget[] {
+  const quickNodeUrl = process.env.QUICKNODE_BASE_URL ?? process.env["QUCİKNODE_BASE_URL"];
+  const quickNodeToken = process.env.QUICKNODE_AUTH_TOKEN ?? process.env["QUİCKNODE_AUTH_TOKEN"];
+  const configured = process.env.SOLANA_RPC_URL || process.env.RPC_URL;
+  const targets: SolanaRpcTarget[] = [];
+  if (quickNodeUrl) targets.push({ url: quickNodeUrl, token: quickNodeToken || null });
+  if (configured) targets.push({ url: configured, token: null });
+  targets.push({ url: DEVNET_RPC_FALLBACK, token: null });
+
+  return targets.filter((target, index) => targets.findIndex((item) => item.url === target.url) === index);
+}
+
+function rpcCacheTtl(body: string): number {
+  try {
+    const request = JSON.parse(body) as { method?: string; params?: unknown[] };
+    // Yalnızca sabit mint metadata'sı cache'lenir. Cüzdan token hesabı/bakiyesi cache'lenmez.
+    if (request.method === "getAccountInfo" && request.params?.[0] === "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU") {
+      return 10 * 60_000;
+    }
+    // Blockhash yaklaşık bir dakika geçerlidir; kısa cache hem taze tutar hem burst'ü önler.
+    if (request.method === "getLatestBlockhash") return 8_000;
+  } catch {
+    /* Geçersiz veya batch JSON upstream'e aynen iletilir, cache'lenmez. */
+  }
+  return 0;
+}
+
+async function wait(ms: number): Promise<void> {
+  if (ms <= 0) return;
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function queuedFallbackFetch(rpc: SolanaRpcTarget, body: string): Promise<{ status: number; text: string }> {
+  let release!: () => void;
+  const previous = rpcFallbackQueue;
+  rpcFallbackQueue = new Promise<void>((resolve) => { release = resolve; });
+  await previous;
+  try {
+    await wait(rpcFallbackNextAt - Date.now());
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const upstream = await fetch(rpc.url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(10_000),
+      });
+      const text = await upstream.text();
+      rpcFallbackNextAt = Date.now() + RPC_FALLBACK_GAP_MS;
+      if (upstream.status !== 429 || attempt === 2) return { status: upstream.status, text };
+      const retryAfter = Number(upstream.headers.get("retry-after"));
+      await wait(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1_000 : RPC_FALLBACK_GAP_MS * (attempt + 1));
+    }
+    return { status: 502, text: JSON.stringify({ error: "Devnet RPC yeniden deneme sınırına ulaştı" }) };
+  } finally {
+    release();
+  }
+}
+
+async function forwardSolanaRpc(body: string): Promise<{ status: number; text: string }> {
+  const ttl = rpcCacheTtl(body);
+  const cached = ttl ? rpcCache.get(body) : undefined;
+  if (cached && cached.expiresAt > Date.now()) return { status: cached.status, text: cached.text };
+  if (cached) rpcCache.delete(body);
+  const existing = ttl ? rpcInflight.get(body) : undefined;
+  if (existing) return existing;
+
+  const request = (async () => {
+    const targets = solanaRpcTargets();
+    let lastFailure = "bağlantı kurulamadı";
+    for (const [index, rpc] of targets.entries()) {
+      const fallback = index === targets.length - 1;
+      if (!fallback && (rpcCircuitUntil.get(rpc.url) ?? 0) > Date.now()) continue;
+      try {
+        const result = fallback
+          ? await queuedFallbackFetch(rpc, body)
+          : await (async () => {
+              const headers: Record<string, string> = { "content-type": "application/json" };
+              if (rpc.token) headers["x-token"] = rpc.token;
+              const upstream = await fetch(rpc.url, { method: "POST", headers, body, signal: AbortSignal.timeout(8_000) });
+              return { status: upstream.status, text: await upstream.text() };
+            })();
+        const retryable = result.status === 429 || result.status >= 500;
+        if (retryable && !fallback) {
+          rpcCircuitUntil.set(rpc.url, Date.now() + RPC_CIRCUIT_MS);
+          lastFailure = `upstream HTTP ${result.status}`;
+          continue;
+        }
+        if (ttl && result.status >= 200 && result.status < 300) {
+          rpcCache.set(body, { ...result, expiresAt: Date.now() + ttl });
+        }
+        return result;
+      } catch (e) {
+        lastFailure = e instanceof Error ? e.message : String(e);
+        if (!fallback) rpcCircuitUntil.set(rpc.url, Date.now() + RPC_CIRCUIT_MS);
+      }
+    }
+    return { status: 502, text: JSON.stringify({ error: `Devnet RPC'ye ulaşılamadı: ${lastFailure}` }) };
+  })();
+
+  if (ttl) rpcInflight.set(body, request);
+  try {
+    return await request;
+  } finally {
+    if (ttl && rpcInflight.get(body) === request) rpcInflight.delete(body);
+  }
+}
+
 /** Demo paneli: alıcı yalnızca aynı makineden (Mac'in kendisinden) çağrılabilir. */
 function isLoopback(req: IncomingMessage): boolean {
   const a = req.socket.remoteAddress ?? "";
@@ -250,21 +376,15 @@ export function httpHandler(coord: Coordinator, payments: JobPayments | null = n
         // programı ve blockhash). Tarayıcıdan doğrudan public RPC'ye erişim CORS/rate-limit'e takılıp
         // "Failed to fetch" verir. Bu same-origin vekil isteği SABİT Devnet RPC'ye iletir (yalnızca
         // okuma; hedef istemciden alınmaz, SSRF yok). Üst akış hatasında 502 döner.
-        const target = process.env.SOLANA_RPC_URL || process.env.RPC_URL || "https://api.devnet.solana.com";
         let body: string;
         try {
           body = await readBody(req);
         } catch (e) {
           return send(res, 400, { error: e instanceof Error ? e.message : "geçersiz gövde" });
         }
-        try {
-          const upstream = await fetch(target, { method: "POST", headers: { "content-type": "application/json" }, body });
-          const text = await upstream.text();
-          res.writeHead(upstream.status, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" });
-          return res.end(text);
-        } catch (e) {
-          return send(res, 502, { error: `Devnet RPC'ye ulaşılamadı: ${e instanceof Error ? e.message : String(e)}` });
-        }
+        const upstream = await forwardSolanaRpc(body);
+        res.writeHead(upstream.status, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" });
+        return res.end(upstream.text);
       }
       if (req.method === "POST" && (url.pathname === "/jobs" || url.pathname === "/quote")) {
         let dag: unknown;

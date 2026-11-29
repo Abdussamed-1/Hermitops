@@ -6,7 +6,7 @@ import { useOperatorContext } from "@/components/OperatorGate";
 import { Activity, LayoutDashboard, Users } from "lucide-react";
 
 const base = [
-  { href: "/panel", label: "Console", desc: "create & dispatch jobs", icon: LayoutDashboard, admin: false },
+  { href: "/operator", label: "Console", desc: "create & dispatch jobs", icon: LayoutDashboard, admin: false },
   { href: "/operatorler", label: "Operators", desc: "access management", icon: Users, admin: true },
   { href: "/benchmark", label: "Performance", desc: "WASM vs JS benchmark", icon: Activity, admin: false },
 ];

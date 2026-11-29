@@ -19,7 +19,7 @@ const WALLET_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 export default function VolunteerPage() {
   const { ui, running, start, stop } = useVolunteer();
-  const { clerkUserId, ready: identityReady } = useVolunteerIdentity();
+  const { clerkUserId, ready: identityReady, getToken } = useVolunteerIdentity();
   const [wallet, setWallet] = useState("");
   const [cpu, setCpu] = useState<"low" | "medium" | "high">("medium");
   const [walletMsg, setWalletMsg] = useState<string | null>(null);
@@ -63,7 +63,8 @@ export default function VolunteerPage() {
     setStarting(true);
     try {
       const workerId = await createWorkerId(clerkUserId);
-      start({ cpu, wallet: WALLET_RE.test(address) ? address : null, workerId, impl: "wasm" });
+      const authToken = await getToken();
+      start({ cpu, wallet: WALLET_RE.test(address) ? address : null, workerId, authToken, accountId: clerkUserId, impl: "wasm" });
     } catch (error) {
       setWalletMsg(error instanceof Error ? error.message : "Could not create worker identity.");
     } finally {

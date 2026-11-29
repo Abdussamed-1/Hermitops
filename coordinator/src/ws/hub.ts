@@ -3,6 +3,7 @@ import { Ajv } from "ajv";
 import { WebSocketServer, type WebSocket } from "ws";
 import { readShared } from "../config.ts";
 import type { Coordinator, ResultMessage } from "../coordinator.ts";
+import { authenticateToken } from "../auth.ts";
 
 const ajv = new Ajv();
 const validateMessage = ajv.compile(readShared("schemas/messages.v0.schema.json"));
@@ -23,7 +24,7 @@ export function attachHub(server: Server, coord: Coordinator): WebSocketServer {
       ws.close(1008, reason);
     };
 
-    ws.on("message", (data) => {
+    ws.on("message", async (data) => {
       let msg: { type?: string; [k: string]: unknown };
       try {
         msg = JSON.parse(data.toString());
@@ -35,9 +36,16 @@ export function attachHub(server: Server, coord: Coordinator): WebSocketServer {
       if (workerId === null) {
         if (msg.type !== "hello") return reject("ilk mesaj hello olmalı");
         clearTimeout(helloTimer);
+        let clerkUserId: string | null = null;
+        if (typeof msg.authToken === "string") {
+          const identity = await authenticateToken(msg.authToken);
+          if (!identity) return reject("worker oturumu doğrulanamadı");
+          clerkUserId = identity.clerkUserId;
+        }
         workerId = coord.workerConnected(
           { send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)), close: (c, r) => ws.close(c, r) },
           msg as { workerId?: string; userAgent?: string; deviceClass?: string; wallet?: string },
+          clerkUserId,
         );
         return;
       }

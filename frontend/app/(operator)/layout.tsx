@@ -11,7 +11,7 @@ export default function OperatorLayout({ children }: { children: React.ReactNode
     <div className="operator-shell min-h-screen">
       <header className="sticky top-0 z-30 border-b border-white/5 bg-background/80 backdrop-blur-xl">
         <div className="container flex h-16 items-center justify-between">
-          <Link href="/panel" className="flex items-center gap-3 font-semibold tracking-tight">
+          <Link href="/operator" className="flex items-center gap-3 font-semibold tracking-tight">
             <img src="/favicon.png" alt="HermitOps" className="h-8 w-8 rounded-[0.7rem] object-cover" />
             HermitOps <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Operator</span>
           </Link>

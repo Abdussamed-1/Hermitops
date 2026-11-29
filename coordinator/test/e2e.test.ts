@@ -233,7 +233,12 @@ test("statik sunum: / gönüllü sayfasını verir, kaynak kod ve dizin gezintis
     if (existsSync(new URL("../../frontend/out/index.html", import.meta.url))) {
       assert.equal(root.status, 200);
       assert.match(root.headers.get("content-type")!, /text\/html/);
-      assert.match(await root.text(), /Gönüllü/);
+      assert.match(await root.text(), /HermitOps|Volunteer|Gönüllü/);
+      for (const route of ["/access", "/operator"]) {
+        const page = await fetch(`${s.url}${route}`);
+        assert.equal(page.status, 200, `${route} static route`);
+        assert.match(page.headers.get("content-type")!, /text\/html/);
+      }
     } else {
       assert.equal(root.status, 404); // UI derlenmemiş (npm run build:web)
     }

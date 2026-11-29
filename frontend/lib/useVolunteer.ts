@@ -21,6 +21,9 @@ export interface VolunteerConfig {
   cpu: "low" | "medium" | "high";
   wallet: string | null;
   workerId?: string;
+  authToken?: string | null;
+  /** Yalnızca tarayıcı localStorage anahtarı için; WebSocket'e gönderilmez. */
+  accountId?: string | null;
   impl?: "wasm" | "js";
 }
 
@@ -129,6 +132,7 @@ class VolunteerController {
       };
       const id = this.cfg.workerId ?? lsGet("vc.workerId");
       if (id) hello.workerId = id;
+      if (this.cfg.authToken) hello.authToken = this.cfg.authToken;
       if (this.cfg.wallet) hello.wallet = this.cfg.wallet;
       this.send(hello);
     };
@@ -173,6 +177,7 @@ class VolunteerController {
       case "welcome": {
         this.heartbeatMs = Number(msg.heartbeatMs ?? 5000);
         if (typeof msg.workerId === "string") lsSet("vc.workerId", msg.workerId);
+        if (typeof msg.workerId === "string" && this.cfg.accountId) lsSet(`vc.workerId.${this.cfg.accountId}`, msg.workerId);
         this.set({ conn: "connected", connCls: "ok", workerId: String(msg.workerId ?? "—"), state: "requesting work" });
         this.setAvailable(true);
         break;

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { SignInButton, useAuth, useUser } from "@clerk/clerk-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { HeartHandshake, Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { HeartHandshake, Loader2, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import { clerkEnabled } from "@/lib/clerk";
 import { createSupabaseClient, supabaseEnabled, type OperatorRecord } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -98,8 +98,9 @@ function GuardedOperator({ children }: { children: React.ReactNode }) {
         title="No access"
         description={state.error
           ? `Could not read authorization: ${state.error}`
-          : `${user?.primaryEmailAddress?.emailAddress ?? "This account"} is not registered as an operator. An admin can add you from the “Operators” section of the console.`}
+          : `${user?.primaryEmailAddress?.emailAddress ?? "This account"} is not an operator yet. Check the public contribution standards and apply for automatic review.`}
       >
+        <Link href="/access"><Button className="w-full"><Sparkles size={16} /> View eligibility and apply</Button></Link>
         <VolunteerLink primary />
       </AccessCard>
     );

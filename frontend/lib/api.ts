@@ -118,6 +118,45 @@ export interface Worker {
   doing: { spot: boolean; jobId: string | null; task?: string | null; module?: string | null } | null;
 }
 
+export interface AdmissionProfile {
+  alreadyOperator: boolean;
+  eligible: boolean;
+  standards: {
+    minVerifiedTasks: number;
+    minCorrectEvents: number;
+    minReputation: number;
+    minTenureDays: number;
+    maxFailures: number;
+    walletRequired: boolean;
+  };
+  metrics: {
+    workers: number;
+    verifiedTasks: number;
+    correctEvents: number;
+    failures: number;
+    reputation: number;
+    alpha: number;
+    beta: number;
+    tenureDays: number;
+    walletConnected: boolean;
+  };
+  criteria: {
+    key: string;
+    label: string;
+    current: number | boolean;
+    required: number | boolean;
+    passed: boolean;
+  }[];
+  application: null | {
+    id: string;
+    status: "not_eligible" | "qualified_pending_review" | "review_not_approved" | "qualified_pending_activation" | "approved" | string;
+    motivation: string;
+    review: Record<string, unknown> | null;
+    createdAt: number;
+    reviewedAt: number | null;
+  };
+}
+
 // Sunucu alıcısı (/demo/buy) ve Phantom akışının ortak adım biçimi.
 export interface BuyStep {
   t: number;
@@ -147,6 +186,15 @@ export const api = {
   workers: () => req<Worker[]>("/workers"),
   demoInfo: () => req<DemoInfo>("/demo/info"),
   demoBuy: (dag: unknown, query = "") => req<ServerBuyResult>(`/demo/buy${query}`, { method: "POST", body: JSON.stringify(dag) }),
+  operatorAdmission: {
+    me: (token: string) => req<AdmissionProfile>("/operator-applications/me", { headers: { authorization: `Bearer ${token}` } }),
+    apply: (body: { motivation: string; displayName?: string }, token: string) =>
+      req<AdmissionProfile>("/operator-applications/me", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      }),
+  },
 
   agent: {
     info: () => req<AgentInfo>("/agent/info"),

@@ -10,6 +10,8 @@ import type { DemoBuyer } from "./demo-buyer.ts";
 import type { PayoutService } from "../payouts.ts";
 import { serveStatic } from "./static.ts";
 import type { AgentPlanner } from "../agent/planner.ts";
+import type { OperatorAdmissions } from "../operator-admissions.ts";
+import { authenticateRequest } from "../auth.ts";
 
 const EXAMPLES_DIR = join(REPO_ROOT, "shared", "examples");
 
@@ -171,36 +173,8 @@ function trustedLocalCaller(req: IncomingMessage): boolean {
   return isLoopback(req) && !crossSiteBrowserRequest(req);
 }
 
-// Operatör doğrulama (uzaktan/canlı erişim için). Kimlik Clerk'te; yetki Supabase operators
-// tablosunda. İsteğin Clerk oturum token'ı Supabase'e iletilir; RLS yalnızca çağıranın kendi
-// satırını döndürür (third-party auth token'ı Supabase doğrular). Ek kütüphane/servis anahtarı yok.
-const SUPABASE_URL = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
-// Yeni Supabase projelerinde `sb_publishable_...` anahtarı kullanılır. Railway'deki sunucu adı
-// önceliklidir; eski anon/public JWT adları mevcut deployment'lar için fallback olarak kalır.
-const SUPABASE_PUBLIC_KEY =
-  process.env.SUPABASE_PUBLISHABLE_KEY ??
-  process.env.SUPABASE_PUBLIC_KEY ??
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-  process.env.SUPABASE_ANON_KEY ??
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-  "";
-
 async function authenticatedOperator(req: IncomingMessage): Promise<boolean> {
-  if (!SUPABASE_URL || !SUPABASE_PUBLIC_KEY) return false;
-  const auth = req.headers["authorization"];
-  if (typeof auth !== "string" || !/^Bearer\s+\S/.test(auth)) return false;
-  try {
-    // active=eq.true: self-read RLS satırı döndürse bile devre dışı operatör burada elenir.
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/operators?select=role&active=eq.true`, {
-      headers: { apikey: SUPABASE_PUBLIC_KEY, authorization: auth },
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!r.ok) return false;
-    const rows = (await r.json()) as unknown;
-    return Array.isArray(rows) && rows.length > 0;
-  } catch {
-    return false;
-  }
+  return (await authenticateRequest(req))?.operator === true;
 }
 
 /** Yerelden (loopback) ya da giriş yapmış operatörden gelen istekler kabul edilir. */
@@ -215,7 +189,7 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
-    "access-control-allow-headers": "content-type, authorization, payment-signature, x-payment",
+    "access-control-allow-headers": "accept, content-type, authorization, payment-signature, x-payment",
     "access-control-expose-headers": "payment-required, payment-response",
     ...headers,
   });
@@ -265,7 +239,7 @@ function readBody(req: IncomingMessage): Promise<string> {
  *   POST /agent/approve         gövde: { planId } → demo alıcısıyla x402 ödemesi, source=agent
  *   /agent/plan ve /agent/approve yalnızca aynı makineden (LLM maliyeti ve alıcı anahtarı).
  */
-export function httpHandler(coord: Coordinator, payments: JobPayments | null = null, demo: { buyer: DemoBuyer | null; listensOnAll?: boolean; payouts?: PayoutService | null; agent?: AgentPlanner | null } = { buyer: null }) {
+export function httpHandler(coord: Coordinator, payments: JobPayments | null = null, demo: { buyer: DemoBuyer | null; listensOnAll?: boolean; payouts?: PayoutService | null; agent?: AgentPlanner | null; admissions?: OperatorAdmissions | null } = { buyer: null }) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
@@ -280,6 +254,34 @@ export function httpHandler(coord: Coordinator, payments: JobPayments | null = n
         }
       }
       if (req.method === "GET" && url.pathname === "/workers") return send(res, 200, coord.listWorkers());
+      if (url.pathname === "/operator-applications/me" && (req.method === "GET" || req.method === "POST")) {
+        const identity = await authenticateRequest(req);
+        if (!identity) return send(res, 401, { error: "A valid Clerk session is required." });
+        if (!demo.admissions) return send(res, 503, { error: "Operator admissions are not configured." });
+        if (req.method === "GET") {
+          return send(res, 200, { ...demo.admissions.profile(identity.clerkUserId), alreadyOperator: identity.operator });
+        }
+        if (identity.operator) return send(res, 409, { error: "This account is already an active operator." });
+        let body: Record<string, unknown>;
+        try {
+          body = JSON.parse(await readBody(req)) ?? {};
+        } catch (e) {
+          return send(res, 400, { error: e instanceof Error ? e.message : "Invalid JSON" });
+        }
+        try {
+          const profile = await demo.admissions.apply(
+            identity.clerkUserId,
+            identity.email,
+            String(body.motivation ?? ""),
+            String(body.displayName ?? ""),
+          );
+          return send(res, 200, { ...profile, alreadyOperator: profile.application?.status === "approved" });
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          const clientError = /at least 40|No worker owned/i.test(message);
+          return send(res, clientError ? 400 : 502, { error: message });
+        }
+      }
       // /panel ve /kontrol artık Next statik export'undan (frontend/out) sondaki serveStatic ile sunulur.
       const rep = url.pathname.match(/^\/jobs\/([A-Za-z0-9_-]+)\/replicas$/);
       if (req.method === "GET" && rep) {

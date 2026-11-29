@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { VolunteerGate, VolunteerAccount } from "@/components/VolunteerGate";
+import { Button } from "@/components/ui/button";
+import { PanelsTopLeft } from "lucide-react";
 
 // Gönüllü alanı: katkıda bulunanlar için sade, odaklı bir yüzey (operatör panelinden ayrı).
 export default function VolunteerLayout({ children }: { children: React.ReactNode }) {
@@ -13,6 +15,7 @@ export default function VolunteerLayout({ children }: { children: React.ReactNod
             <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Volunteer</span>
           </Link>
           <div className="flex items-center gap-3 text-sm">
+            <Link href="/access"><Button variant="outline" size="sm"><PanelsTopLeft size={15} /> Access & roles</Button></Link>
             <VolunteerAccount />
           </div>
         </div>

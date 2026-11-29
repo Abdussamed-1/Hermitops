@@ -215,7 +215,7 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
-    "access-control-allow-headers": "content-type, authorization, payment-signature, x-payment",
+    "access-control-allow-headers": "accept, content-type, authorization, payment-signature, x-payment",
     "access-control-expose-headers": "payment-required, payment-response",
     ...headers,
   });

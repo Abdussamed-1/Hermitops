@@ -78,7 +78,7 @@ export interface PhantomProvider {
 
 export interface BuyStep {
   t: number;
-  kind: "request" | "payment_required" | "signed" | "settled" | "rejected";
+  kind: "request" | "payment_required" | "preparing" | "signing" | "signed" | "settling" | "settled" | "rejected";
   detail: Record<string, unknown>;
 }
 
@@ -92,12 +92,13 @@ export interface PayResult {
 
 // Phantom'u x402 SVM imzalayanına uyarlar (co-signer; ücreti/zinciri facilitator yönetir). x402'nin
 // markalı Address tipiyle tam örtüşmediğinden kurucuya aktarırken yapı olarak uyumlu şekilde geçilir.
-function phantomSigner(provider: PhantomProvider, address: string) {
+function phantomSigner(provider: PhantomProvider, address: string, onSigning: () => void, onSigned: () => void) {
   return {
     address,
     async signTransactions(transactions: { messageBytes: Uint8Array }[]) {
       const results: Record<string, Uint8Array>[] = [];
       for (const tx of transactions) {
+        onSigning();
         const message = VersionedMessage.deserialize(tx.messageBytes);
         const vtx = new VersionedTransaction(message);
         const signed = await provider.signTransaction(vtx);
@@ -110,6 +111,7 @@ function phantomSigner(provider: PhantomProvider, address: string) {
         const sig = signed.signatures[idx >= 0 ? idx : 0];
         if (!sig || sig.length !== 64) throw new Error("Could not get Phantom signature (expected 64 bytes).");
         results.push({ [address]: sig });
+        onSigned();
       }
       return results;
     },
@@ -127,6 +129,33 @@ export interface HermitPayArgs {
 
 type SchemeSigner = ConstructorParameters<typeof ExactSvmScheme>[0];
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** RPC'deki kısa süreli ağ/rate-limit hatalarında ödeme oluşturmadan önce güvenle tekrar dener. */
+function resilientSvmScheme(signer: SchemeSigner, rpcUrl: string, onPreparing: (attempt: number) => void): ExactSvmScheme {
+  const scheme = new ExactSvmScheme(signer, { rpcUrl });
+  const create = scheme.createPaymentPayload.bind(scheme);
+  scheme.createPaymentPayload = async (...args: Parameters<typeof create>) => {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      onPreparing(attempt);
+      try {
+        return await create(...args);
+      } catch (error) {
+        lastError = error;
+        const message = String(error instanceof Error ? error.message : error);
+        const transient = /failed to fetch|fetch failed|HTTP error \((?:429|5\d\d)\)|Solana error #8100002/i.test(message);
+        if (!transient || attempt === 3) throw error;
+        await sleep(400 * attempt);
+      }
+    }
+    throw lastError;
+  };
+  return scheme;
+}
+
 /** Seçili DAG'i x402 ile satın alır: 402 → Phantom imzalar → tekrar gönderir → 201. */
 export async function hermitPay({ provider, address, maxAtomic, url, body, onStep }: HermitPayArgs): Promise<PayResult> {
   const step = (kind: BuyStep["kind"], detail: Record<string, unknown>) => {
@@ -139,9 +168,18 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
   const rpcUrl = typeof location !== "undefined"
     ? new URL(coordinatorUrl("/solana-rpc"), location.href).href
     : "https://api.devnet.solana.com";
-  const signer = phantomSigner(provider, address) as unknown as SchemeSigner;
+  let signedRecorded = false;
+  const signer = phantomSigner(
+    provider,
+    address,
+    () => step("signing", { wallet: "Phantom" }),
+    () => {
+      signedRecorded = true;
+      step("signed", { wallet: "Phantom" });
+    },
+  ) as unknown as SchemeSigner;
   const client = new x402Client()
-    .register("solana:*", new ExactSvmScheme(signer, { rpcUrl }))
+    .register("solana:*", resilientSvmScheme(signer, rpcUrl, (attempt) => step("preparing", { attempt, maxAttempts: 3 })))
     .registerPolicy(devnetPolicyWithMax(maxAtomic));
 
   // Closure içinde atandığından nesne kutusunda tutulur (CFA'nın tipi daraltmaması için).
@@ -149,7 +187,15 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
   const recording: typeof fetch = async (input, init) => {
     const r = new Request(input, init);
     const signed = r.headers.has("payment-signature") || r.headers.has("x-payment");
-    step(signed ? "signed" : "request", signed ? { header: "PAYMENT-SIGNATURE" } : { method: r.method, path: new URL(r.url).pathname });
+    if (signed) {
+      if (!signedRecorded) {
+        signedRecorded = true;
+        step("signed", { wallet: "Phantom" });
+      }
+      step("settling", { header: "PAYMENT-SIGNATURE" });
+    } else {
+      step("request", { method: r.method, path: new URL(r.url).pathname });
+    }
     const res = await fetch(r);
     if (res.status === 402) {
       let requirement: { amount: string; payTo: string } | undefined;
@@ -194,9 +240,9 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
         "Payment RPC proxy not found. The coordinator may be running an old version; restart the coordinator and try again.",
       );
     }
-    if (rpcGatewayError || /create payment payload.*(?:502|fetch failed)/i.test(msg) || /HTTP error \(502\)/i.test(msg)) {
+    if (rpcGatewayError || /create payment payload.*(?:502|failed to fetch|fetch failed)/i.test(msg) || /HTTP error \(502\)/i.test(msg)) {
       throw new Error(
-        "The Solana Devnet RPC gateway didn't respond temporarily. The coordinator will fall back to a backup RPC; please try once more.",
+        "The Solana Devnet RPC gateway did not respond after 3 automatic attempts. Wait a few seconds and try again.",
       );
     }
     if (/create payment payload.*429|HTTP error \(429\)|Too Many Requests/i.test(msg)) {

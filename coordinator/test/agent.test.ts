@@ -168,6 +168,7 @@ test("agent CORS preflight, uzaktaki operatörün Authorization başlığına iz
     });
     assert.equal(res.status, 204);
     assert.match(res.headers.get("access-control-allow-headers") ?? "", /\bauthorization\b/i);
+    assert.match(res.headers.get("access-control-allow-headers") ?? "", /\baccept\b/i);
     assert.match(res.headers.get("access-control-allow-methods") ?? "", /\bPOST\b/i);
   }));
 

@@ -12,6 +12,12 @@ const LABELS: Record<string, string> = {
   rejected: "Rejected",
 };
 
+const PREPARING_LABELS: Record<string, string> = {
+  preparing: "Preparing the Devnet USDC transaction",
+  signing: "Waiting for approval in Phantom",
+  settling: "Verifying and submitting on-chain",
+};
+
 function detailText(s: BuyStep): string {
   const d = s.detail ?? {};
   if (s.kind === "request") return `${d.method ?? "POST"} ${d.path ?? "/jobs"}`;
@@ -26,16 +32,25 @@ function detailText(s: BuyStep): string {
 export function StepsTimeline({ steps, pending, error }: { steps: BuyStep[]; pending?: boolean; error?: string | null }) {
   const planned = ["request", "payment_required", "signed", "settled"];
   const done = new Set(steps.map((s) => s.kind));
+  const latestProgress = [...steps].reverse().find((s) => s.kind in PREPARING_LABELS);
   const rows = planned.map((kind) => {
     const s = steps.find((x) => x.kind === kind);
     const isDone = done.has(kind) && (kind !== "settled" || !!s);
-    const isActive = pending && !isDone && planned.findIndex((k) => k === kind) === steps.filter((x) => planned.includes(x.kind)).length;
-    return { kind, s, isDone, isActive };
+    const isActive = pending && !isDone && (
+      (kind === "signed" && done.has("payment_required") && !done.has("signed"))
+      || (kind === "settled" && done.has("signed") && !done.has("settled"))
+      || (kind === "request" && !done.has("request"))
+    );
+    const progress = isActive && latestProgress
+      && ((kind === "signed" && ["preparing", "signing"].includes(latestProgress.kind)) || (kind === "settled" && latestProgress.kind === "settling"))
+      ? latestProgress
+      : undefined;
+    return { kind, s, isDone, isActive, progress };
   });
 
   return (
     <ol className="space-y-3">
-      {rows.map(({ kind, s, isDone, isActive }) => (
+      {rows.map(({ kind, s, isDone, isActive, progress }) => (
         <li key={kind} className="flex items-start gap-3">
           <span
             className={cn(
@@ -56,6 +71,14 @@ export function StepsTimeline({ steps, pending, error }: { steps: BuyStep[]; pen
                 ) : (
                   detailText(s)
                 )}
+              </div>
+            )}
+            {progress && (
+              <div className="text-xs text-primary">
+                {PREPARING_LABELS[progress.kind]}
+                {progress.kind === "preparing" && Number(progress.detail?.attempt) > 1
+                  ? ` (retry ${Number(progress.detail.attempt)}/${Number(progress.detail.maxAttempts)})`
+                  : ""}
               </div>
             )}
           </div>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { OperatorNav } from "@/components/OperatorNav";
 import { OperatorGate } from "@/components/OperatorGate";
 import { OperatorAccount } from "@/components/OperatorAccount";
-import { Command, HeartHandshake } from "lucide-react";
+import { HeartHandshake } from "lucide-react";
 
 // Operatör alanı: tek birleşik konsol + operatör yönetimi + kıyas (gönüllü alanından ayrı,
 // Supabase yetkisi arkasında).
@@ -12,7 +12,7 @@ export default function OperatorLayout({ children }: { children: React.ReactNode
       <header className="sticky top-0 z-30 border-b border-white/5 bg-background/80 backdrop-blur-xl">
         <div className="container flex h-16 items-center justify-between">
           <Link href="/panel" className="flex items-center gap-3 font-semibold tracking-tight">
-            <span className="brand-mark brand-mark-operator"><Command size={17} /></span>
+            <img src="/favicon.png" alt="HermitOps" className="h-8 w-8 rounded-[0.7rem] object-cover" />
             HermitOps <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Operatör</span>
           </Link>
           <div className="flex items-center gap-3">

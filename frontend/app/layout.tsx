@@ -6,6 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Gönüllü Hesaplama",
   description: "Tarayıcı tabanlı gönüllü hesaplama platformu — gönüllü katkısı, operatör paneli ve x402 ödemeleri.",
+  icons: { icon: "/favicon.png", apple: "/favicon.png" },
 };
 
 // Koyu temayı ilk boyamadan önce ayarla (flash yok): sistem tercihini izler.

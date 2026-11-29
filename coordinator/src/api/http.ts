@@ -171,6 +171,35 @@ function trustedLocalCaller(req: IncomingMessage): boolean {
   return isLoopback(req) && !crossSiteBrowserRequest(req);
 }
 
+// Operatör doğrulama (uzaktan/canlı erişim için). Kimlik Clerk'te; yetki Supabase operators
+// tablosunda. İsteğin Clerk oturum token'ı Supabase'e iletilir; RLS yalnızca çağıranın kendi
+// satırını döndürür (third-party auth token'ı Supabase doğrular). Ek kütüphane/servis anahtarı yok.
+const SUPABASE_URL = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+
+async function authenticatedOperator(req: IncomingMessage): Promise<boolean> {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
+  const auth = req.headers["authorization"];
+  if (typeof auth !== "string" || !/^Bearer\s+\S/.test(auth)) return false;
+  try {
+    // active=eq.true: self-read RLS satırı döndürse bile devre dışı operatör burada elenir.
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/operators?select=role&active=eq.true`, {
+      headers: { apikey: SUPABASE_ANON_KEY, authorization: auth },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!r.ok) return false;
+    const rows = (await r.json()) as unknown;
+    return Array.isArray(rows) && rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Yerelden (loopback) ya da giriş yapmış operatörden gelen istekler kabul edilir. */
+async function localOrOperator(req: IncomingMessage): Promise<boolean> {
+  return trustedLocalCaller(req) || (await authenticatedOperator(req));
+}
+
 const MAX_BODY = 1024 * 1024;
 
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
@@ -256,13 +285,19 @@ export function httpHandler(coord: Coordinator, payments: JobPayments | null = n
         }
         const pm = url.pathname.match(/^\/agent\/plans\/([A-Za-z0-9_-]+)$/);
         if (req.method === "GET" && pm) {
-          // Plan, kullanıcının görev metnini içerir: yalnızca koordinatörün makinesinden okunur.
-          if (!trustedLocalCaller(req)) return send(res, 403, { error: "plan yalnızca koordinatörün çalıştığı makineden okunabilir" });
+          // Plan, kullanıcının görev metnini içerir: loopback ya da giriş yapmış operatör okuyabilir.
+          if (!(await localOrOperator(req))) return send(res, 403, { error: "plan yalnızca koordinatörün makinesinden ya da operatör girişiyle okunabilir" });
           const plan = agent.get(pm[1]);
           return plan ? send(res, 200, plan) : send(res, 404, { error: "plan bulunamadı" });
         }
         if (req.method === "POST" && (url.pathname === "/agent/plan" || url.pathname === "/agent/approve")) {
-          if (!trustedLocalCaller(req)) return send(res, 403, { error: "ajan yalnızca koordinatörün çalıştığı makineden kullanılabilir" });
+          // /agent/plan (LLM): loopback veya operatör. /agent/approve (sunucu alıcısı/para): yalnızca loopback.
+          const allowed = url.pathname === "/agent/approve" ? trustedLocalCaller(req) : await localOrOperator(req);
+          if (!allowed) return send(res, 403, {
+            error: url.pathname === "/agent/approve"
+              ? "sunucu onayı yalnızca koordinatörün makinesinden kullanılabilir; tarayıcıdan Phantom ile ödeyin"
+              : "ajan planlaması için operatör girişi gerekir",
+          });
           let body: Record<string, unknown>;
           try {
             body = JSON.parse(await readBody(req)) ?? {};

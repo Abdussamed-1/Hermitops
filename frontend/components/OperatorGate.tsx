@@ -18,6 +18,8 @@ export interface OperatorContextValue {
   clerkUserId: string | null;
   /** Clerk token'ı ile imzalı Supabase istemcisi (configured değilse null). */
   client: SupabaseClient | null;
+  /** Clerk oturum token'ı (canlıda ajan ucunu operatör olarak açmak için); yoksa null. */
+  getToken: () => Promise<string | null>;
 }
 
 const OperatorContext = createContext<OperatorContextValue | null>(null);
@@ -33,7 +35,7 @@ export function OperatorGate({ children }: { children: React.ReactNode }) {
   // Clerk ya da Supabase yapılandırılmadıysa gerçek denetim yapılamaz → yerel geliştirme için aç.
   if (!clerkEnabled || !supabaseEnabled) {
     return (
-      <OperatorContext.Provider value={{ configured: false, operator: null, isAdmin: false, clerkUserId: null, client: null }}>
+      <OperatorContext.Provider value={{ configured: false, operator: null, isAdmin: false, clerkUserId: null, client: null, getToken: async () => null }}>
         <DevNotice />
         {children}
       </OperatorContext.Provider>
@@ -111,6 +113,7 @@ function GuardedOperator({ children }: { children: React.ReactNode }) {
         isAdmin: state.operator.role === "admin",
         clerkUserId: userId,
         client,
+        getToken: async () => (await getToken()) ?? null,
       }}
     >
       {children}

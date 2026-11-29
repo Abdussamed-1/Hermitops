@@ -22,7 +22,7 @@ const VERIFIERS = ["adaptive", "fixed2", "fixed3", "accept_first"];
 type Mode = "ready" | "agent";
 
 export default function ConsolePage() {
-  const { operator } = useOperatorContext();
+  const { operator, getToken } = useOperatorContext();
   const [mode, setMode] = useState<Mode>("ready");
 
   // Ortak
@@ -96,7 +96,10 @@ export default function ConsolePage() {
   // ---- Akıllı plan ----
   async function makePlan() {
     setError(null); setPlan(null); reset(); setPlanning(true);
-    try { setPlan(await api.agent.plan({ prompt, maxUsdc: Number(budget), verifier })); }
+    try {
+      const token = await getToken();
+      setPlan(await api.agent.plan({ prompt, maxUsdc: Number(budget), verifier }, token));
+    }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPlanning(false); }
   }
   const planQuery = (p: Plan) => `?${new URLSearchParams({ ...p.options, source: "agent" }).toString()}`;

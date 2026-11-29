@@ -34,7 +34,7 @@ export default function OperatorsPage() {
   useEffect(() => { if (configured && isAdmin) load(); else setLoading(false); }, [configured, isAdmin, load]);
 
   if (!configured) return <Notice title="Supabase not configured"
-    body="To manage operators, add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to frontend/.env.local, then run the SQL under supabase/migrations." />;
+    body="To manage operators, add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to the frontend environment, then run the SQL under supabase/migrations." />;
   if (!isAdmin) return <Notice title="Admins only"
     body="Adding or removing operators requires the admin role. An existing admin can promote you." />;
 

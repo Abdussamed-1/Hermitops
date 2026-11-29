@@ -127,8 +127,8 @@ function DevNotice() {
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-500" />
       <p className="text-muted-foreground">
         <span className="font-medium text-foreground">Development mode:</span> Operator authorization is not being
-        verified because the Clerk/Supabase keys are not set. In production, add the Supabase keys to
-        <code>frontend/.env.local</code>.
+        verified because the Clerk/Supabase keys are not set. In production, add the public Clerk and
+        Supabase variables to the Vercel Production environment and redeploy.
       </p>
     </div>
   );

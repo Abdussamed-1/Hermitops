@@ -5,16 +5,22 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
-const SUPABASE_ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
+// Yeni Supabase projeleri `sb_publishable_...` anahtarını önerir. Eski anon/public JWT adı da
+// mevcut deployment'ları bozmamak için fallback olarak desteklenir.
+const SUPABASE_PUBLIC_KEY = (
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+  ""
+).trim();
 
-/** URL + anon anahtarı verilmişse Supabase etkindir; aksi halde operatör alanı dev modunda açılır. */
-export const supabaseEnabled = /^https?:\/\//.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 0;
+/** URL + tarayıcıda kullanılabilen anahtar verilmişse Supabase etkindir. */
+export const supabaseEnabled = /^https?:\/\//.test(SUPABASE_URL) && SUPABASE_PUBLIC_KEY.length > 0;
 
 export type TokenGetter = () => Promise<string | null>;
 
 /** Clerk oturum token'ını her istekte tazeleyen bir Supabase istemcisi üretir. */
 export function createSupabaseClient(getToken: TokenGetter): SupabaseClient {
-  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  return createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
     accessToken: async () => (await getToken()) ?? null,
   });

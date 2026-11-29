@@ -43,12 +43,12 @@ export default function VolunteerPage() {
   }, []);
 
   async function connectWallet() {
-    setWalletMsg("Phantom açılıyor…");
+    setWalletMsg("Opening Phantom…");
     try {
       const { address } = await connectPhantom();
       setWallet(address);
       try { localStorage.setItem("vc.wallet", address); } catch { /* kalıcılık isteğe bağlı */ }
-      setWalletMsg(`Phantom bağlı: ${short(address)} (Devnet)`);
+      setWalletMsg(`Phantom connected: ${short(address)} (Devnet)`);
     } catch (error) {
       setWalletMsg(error instanceof Error ? error.message : String(error));
     }
@@ -57,7 +57,7 @@ export default function VolunteerPage() {
   async function begin() {
     const address = wallet.trim();
     if (address && !WALLET_RE.test(address)) {
-      setWalletMsg("Bu bir Solana adresine benzemiyor. Adresi düzeltin ya da alanı boş bırakın.");
+      setWalletMsg("This doesn't look like a Solana address. Fix it or leave the field empty.");
       return;
     }
     setStarting(true);
@@ -65,7 +65,7 @@ export default function VolunteerPage() {
       const workerId = await createWorkerId(clerkUserId);
       start({ cpu, wallet: WALLET_RE.test(address) ? address : null, workerId, impl: "wasm" });
     } catch (error) {
-      setWalletMsg(error instanceof Error ? error.message : "Worker kimliği oluşturulamadı.");
+      setWalletMsg(error instanceof Error ? error.message : "Could not create worker identity.");
     } finally {
       setStarting(false);
     }
@@ -74,29 +74,29 @@ export default function VolunteerPage() {
   const workerConnected = running && ui.connCls === "ok";
   const networkHealthy = running ? workerConnected : online === true;
   const networkLabel = workerConnected
-    ? "Worker bağlı ve iş talep ediyor"
+    ? "Worker connected and requesting work"
     : running
-      ? "HTTP hazır; worker bağlantısı kuruluyor"
+      ? "HTTP ready; connecting worker"
       : online
-        ? "Çevrimiçi ve iş kabul ediyor"
+        ? "Online and accepting work"
         : online === false
-          ? "Şu anda erişilemiyor"
-          : "Bağlantı kontrol ediliyor";
+          ? "Currently unavailable"
+          : "Checking connection";
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <section className="grid gap-10 py-4 lg:grid-cols-[1fr_.88fr] lg:items-center lg:py-8">
         <div className="space-y-5">
-          <span className="eyebrow"><Activity /> Gönüllü işlem ağı</span>
-          <h1 className="text-balance text-4xl font-semibold tracking-[-0.045em] sm:text-6xl">Boştaki gücün,<br /><span className="text-primary">ortak bir sonuca</span> dönüşsün.</h1>
+          <span className="eyebrow"><Activity /> Volunteer compute network</span>
+          <h1 className="text-balance text-4xl font-semibold tracking-[-0.045em] sm:text-6xl">Turn your idle power<br />into a <span className="text-primary">shared outcome</span>.</h1>
           <p className="max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Tarayıcın açıkken doğrulanabilir küçük görevler alır. Kaynak sınırını sen belirlersin;
-            istediğin an durdurur, katkını canlı izlersin.
+            While your browser is open it takes small, verifiable tasks. You set the resource limit;
+            stop whenever you want and watch your contribution live.
           </p>
           <div className="grid max-w-xl grid-cols-3 gap-3 pt-2">
-            <HeroMetric icon={ShieldCheck} label="Güvenli" value="İzole" />
-            <HeroMetric icon={Gauge} label="Kontrollü" value="Sen seç" />
-            <HeroMetric icon={CircleDollarSign} label="Ödeme" value="Devnet" />
+            <HeroMetric icon={ShieldCheck} label="Safe" value="Isolated" />
+            <HeroMetric icon={Gauge} label="Controlled" value="You choose" />
+            <HeroMetric icon={CircleDollarSign} label="Payment" value="Devnet" />
           </div>
         </div>
         <ComputeNetwork running={running} connected={workerConnected} done={ui.done} />
@@ -106,35 +106,35 @@ export default function VolunteerPage() {
         <div className="flex items-center gap-3">
           <span className={cn("h-2.5 w-2.5 rounded-full", networkHealthy ? "pulse-soft bg-emerald-500" : running ? "bg-amber-500" : online === false ? "bg-destructive" : "bg-muted-foreground")} />
           <div>
-            <p className="text-sm font-medium">Koordinatör ağı</p>
+            <p className="text-sm font-medium">Coordinator network</p>
             <p className="text-xs text-muted-foreground">{networkLabel}</p>
           </div>
         </div>
-        <Badge variant={networkHealthy ? "success" : !running && online === false ? "destructive" : "secondary"}>{workerConnected ? "worker bağlı" : running ? "bağlanıyor" : online ? "HTTP hazır" : online === false ? "çevrimdışı" : "kontrol ediliyor"}</Badge>
+        <Badge variant={networkHealthy ? "success" : !running && online === false ? "destructive" : "secondary"}>{workerConnected ? "worker connected" : running ? "connecting" : online ? "HTTP ready" : online === false ? "offline" : "checking"}</Badge>
       </div>
 
       {!running ? (
         <div className="grid gap-6 lg:grid-cols-[1fr_.72fr]">
           <Card className="overflow-hidden">
             <CardHeader className="border-b bg-muted/25">
-              <CardTitle className="flex items-center gap-2 text-xl"><Cpu className="text-primary" /> Katkı ayarları</CardTitle>
-              <CardDescription>İş talebini göndermeden önce kaynak ve ödeme tercihlerini belirle.</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-xl"><Cpu className="text-primary" /> Contribution settings</CardTitle>
+              <CardDescription>Set your resource and payment preferences before requesting work.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6 pt-6">
               <div className="space-y-2">
-                <Label className="flex items-center gap-2"><Wallet size={15} /> Ödeme adresi <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label>
+                <Label className="flex items-center gap-2"><Wallet size={15} /> Payment address <span className="font-normal text-muted-foreground">(optional)</span></Label>
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input value={wallet} onChange={(event) => setWallet(event.target.value)} placeholder="Solana Devnet adresi" />
-                  <Button variant="outline" onClick={connectWallet} className="shrink-0">Phantom bağla</Button>
+                  <Input value={wallet} onChange={(event) => setWallet(event.target.value)} placeholder="Solana Devnet address" />
+                  <Button variant="outline" onClick={connectWallet} className="shrink-0">Connect Phantom</Button>
                 </div>
                 {walletMsg && <p className="text-sm text-muted-foreground">{walletMsg}</p>}
               </div>
 
               <div className="space-y-2">
-                <Label>İşlem gücü sınırı</Label>
-                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="İşlem gücü sınırı">
+                <Label>Compute limit</Label>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Compute limit">
                   {(["low", "medium", "high"] as const).map((level) => {
-                    const text = { low: ["Düşük", "5 sn ara"], medium: ["Dengeli", "1 sn ara"], high: ["Yüksek", "ara yok"] }[level];
+                    const text = { low: ["Low", "5 s gap"], medium: ["Balanced", "1 s gap"], high: ["High", "no gap"] }[level];
                     return (
                       <button key={level} type="button" role="radio" aria-checked={cpu === level} onClick={() => setCpu(level)} className={cn("rounded-xl border p-3 text-left transition", cpu === level ? "border-primary bg-primary/10 ring-1 ring-primary" : "bg-background hover:border-primary/40")}>
                         <span className="block text-sm font-semibold">{text[0]}</span>
@@ -145,16 +145,16 @@ export default function VolunteerPage() {
                 </div>
               </div>
 
-              <Button onClick={begin} disabled={!online || !identityReady || starting} size="lg" className="w-full"><Radio /> {starting ? "Worker hazırlanıyor…" : "İş talep et ve katkıyı başlat"}</Button>
+              <Button onClick={begin} disabled={!online || !identityReady || starting} size="lg" className="w-full"><Radio /> {starting ? "Preparing worker…" : "Request work and start contributing"}</Button>
             </CardContent>
           </Card>
 
           <Card className="bg-foreground text-background dark:bg-card dark:text-foreground">
-            <CardHeader><CardTitle>Nasıl çalışır?</CardTitle></CardHeader>
+            <CardHeader><CardTitle>How it works</CardTitle></CardHeader>
             <CardContent className="space-y-5">
-              <FlowStep index="01" title="Bağlan" text="Tarayıcın koordinatöre güvenli bir WebSocket bağlantısı açar." />
-              <FlowStep index="02" title="İş talep et" text="Uygun olduğun bildirilir ve sıradaki görev otomatik atanır." />
-              <FlowStep index="03" title="Doğrula ve tamamla" text="WASM görevi izole çalışır; sonuç koordinatör tarafından doğrulanır." />
+              <FlowStep index="01" title="Connect" text="Your browser opens a secure WebSocket connection to the coordinator." />
+              <FlowStep index="02" title="Request work" text="You're announced as available and the next task is assigned automatically." />
+              <FlowStep index="03" title="Verify and complete" text="The WASM task runs isolated; the result is verified by the coordinator." />
             </CardContent>
           </Card>
         </div>
@@ -163,8 +163,8 @@ export default function VolunteerPage() {
           <CardHeader className="border-b bg-primary/5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <CardTitle className="flex items-center gap-2 text-xl"><span className={cn("h-2.5 w-2.5 rounded-full", workerConnected ? "pulse-soft bg-primary" : "bg-amber-500")} /> {workerConnected ? "Worker bağlı" : "Worker bağlantısı kuruluyor"}</CardTitle>
-                <CardDescription className="mt-1">{workerConnected ? "İş talebi gönderildi; koordinatör yeni bir görev atadığında otomatik başlayacak." : "Coordinator WebSocket bağlantısı bekleniyor. Bağlantı kurulamazsa hedef adres aşağıda gösterilir."}</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-xl"><span className={cn("h-2.5 w-2.5 rounded-full", workerConnected ? "pulse-soft bg-primary" : "bg-amber-500")} /> {workerConnected ? "Worker connected" : "Connecting worker"}</CardTitle>
+                <CardDescription className="mt-1">{workerConnected ? "Work requested; it will start automatically when the coordinator assigns a new task." : "Waiting for the coordinator WebSocket connection. If it can't connect, the target address is shown below."}</CardDescription>
               </div>
               <Badge variant={ui.connCls === "ok" ? "success" : ui.connCls === "err" ? "destructive" : "secondary"}>{ui.conn}</Badge>
             </div>
@@ -172,13 +172,13 @@ export default function VolunteerPage() {
           <CardContent className="space-y-6 pt-6">
             <ConnectionRail connected={workerConnected} running={running} />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <SessionMetric icon={Radio} label="Kuyruk durumu" value={ui.state} />
-              <SessionMetric icon={CheckCircle2} label="Tamamlanan" value={String(ui.done)} />
-              <SessionMetric icon={Cpu} label="Worker kimliği" value={short(ui.workerId)} />
-              <SessionMetric icon={Gauge} label="Çalıştırıcı" value={ui.impl.toUpperCase()} />
+              <SessionMetric icon={Radio} label="Queue status" value={ui.state} />
+              <SessionMetric icon={CheckCircle2} label="Completed" value={String(ui.done)} />
+              <SessionMetric icon={Cpu} label="Worker ID" value={short(ui.workerId)} />
+              <SessionMetric icon={Gauge} label="Runtime" value={ui.impl.toUpperCase()} />
             </div>
-            <div className="rounded-xl border bg-muted/30 p-4 text-sm"><span className="font-medium">Son görev</span><span className="ml-2 text-muted-foreground">{ui.last}</span></div>
-            <Button variant="outline" onClick={stop} className="w-full border-destructive/30 text-destructive hover:bg-destructive/10"><Pause /> Katkıyı durdur</Button>
+            <div className="rounded-xl border bg-muted/30 p-4 text-sm"><span className="font-medium">Last task</span><span className="ml-2 text-muted-foreground">{ui.last}</span></div>
+            <Button variant="outline" onClick={stop} className="w-full border-destructive/30 text-destructive hover:bg-destructive/10"><Pause /> Stop contributing</Button>
           </CardContent>
         </Card>
       )}

@@ -11,7 +11,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const text = await res.text();
   const body = text ? JSON.parse(text) : null;
   if (!res.ok) {
-    const msg = (body && typeof body === "object" && "error" in body && (body as { error?: string }).error) || `durum ${res.status}`;
+    const msg = (body && typeof body === "object" && "error" in body && (body as { error?: string }).error) || `status ${res.status}`;
     throw new ApiError(msg, res.status, body);
   }
   return body as T;

@@ -34,12 +34,12 @@ export function DagGraph({ dag }: { dag: Dag | null }) {
   const { nodes, edges, width, height } = useMemo(() => layout(dag), [dag]);
 
   if (!dag || nodes.length === 0) {
-    return <div className="flex h-48 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">Graf için önce bir plan oluştur.</div>;
+    return <div className="flex h-48 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">Create a plan first to see the graph.</div>;
   }
 
   return (
     <div className="overflow-x-auto rounded-md border bg-muted/30 p-2">
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="İş akışı grafı" className="min-w-full">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Workflow graph" className="min-w-full">
         {edges.map((e, i) => (
           <path key={i} d={e} fill="none" stroke="hsl(215 16% 60%)" strokeWidth={1.5} markerEnd="url(#arrow)" />
         ))}

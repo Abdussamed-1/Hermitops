@@ -28,7 +28,7 @@ export async function waitForPhantom(ms = 3000): Promise<PhantomProvider | null>
 /** Phantom'a bağlanır ve cüzdan adresini döndürür. */
 export async function connectPhantom(): Promise<{ provider: PhantomProvider; address: string }> {
   const provider = await waitForPhantom();
-  if (!provider) throw new Error("Phantom bulunamadı. Eklentiyi kurun, Devnet'e geçin ve sayfayı http://localhost'tan açın (gizli pencere değil).");
+  if (!provider) throw new Error("Phantom not found. Install the extension, switch to Devnet, and open the page from http://localhost (not a private window).");
   const { publicKey } = await provider.connect();
   return { provider, address: publicKey.toString() };
 }

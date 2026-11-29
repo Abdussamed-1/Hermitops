@@ -93,26 +93,26 @@ class VolunteerController {
     this.stopped = true;
     if (this.watchdog) clearInterval(this.watchdog);
     if (this.connectionTimer) clearTimeout(this.connectionTimer);
-    this.send({ type: "bye", reason: "kullanıcı durdurdu" });
+    this.send({ type: "bye", reason: "user stopped" });
     this.ws?.close(1000);
     this.client.terminate();
-    this.set({ conn: "durduruldu", connCls: "warn", state: "—" });
+    this.set({ conn: "stopped", connCls: "warn", state: "—" });
   }
 
   private connect() {
     const endpoint = wsUrl();
-    this.set({ conn: "bağlanıyor…", connCls: "warn", state: "koordinatöre bağlanıyor" });
+    this.set({ conn: "connecting…", connCls: "warn", state: "connecting to coordinator" });
     let ws: WebSocket;
     try {
       ws = new WebSocket(endpoint);
     } catch {
-      this.set({ conn: "geçersiz WS adresi", connCls: "err", state: endpoint });
+      this.set({ conn: "invalid WS address", connCls: "err", state: endpoint });
       return;
     }
     this.ws = ws;
     this.connectionTimer = setTimeout(() => {
       if (ws.readyState === WebSocket.CONNECTING) {
-        this.set({ conn: "bağlantı zaman aşımı", connCls: "err", state: `${endpoint} yanıt vermedi` });
+        this.set({ conn: "connection timeout", connCls: "err", state: `${endpoint} did not respond` });
         ws.close();
       }
     }, 8000);
@@ -136,19 +136,19 @@ class VolunteerController {
       try {
         this.onMessage(JSON.parse(e.data));
       } catch {
-        this.set({ conn: "protokol hatası", connCls: "err", state: "Koordinatörden geçersiz mesaj alındı" });
+        this.set({ conn: "protocol error", connCls: "err", state: "Received invalid message from coordinator" });
       }
     };
     ws.onerror = () => {
-      this.set({ conn: "bağlantı kurulamadı", connCls: "err", state: `${endpoint} erişilemiyor` });
+      this.set({ conn: "could not connect", connCls: "err", state: `${endpoint} unreachable` });
     };
     ws.onclose = () => {
       if (this.connectionTimer) clearTimeout(this.connectionTimer);
       if (this.ws !== ws) return;
       this.set({
-        conn: this.stopped ? "durduruldu" : `koptu, ${Math.round(this.backoffMs / 1000)} sn sonra yeniden`,
+        conn: this.stopped ? "stopped" : `dropped, retrying in ${Math.round(this.backoffMs / 1000)} s`,
         connCls: "err",
-        state: this.stopped ? "—" : `${endpoint} yeniden denenecek`,
+        state: this.stopped ? "—" : `${endpoint} will be retried`,
       });
       if (this.stopped) return;
       setTimeout(() => !this.stopped && this.connect(), this.backoffMs);
@@ -164,7 +164,7 @@ class VolunteerController {
     if (this.available === available) return;
     this.available = available;
     this.send({ type: "status", available });
-    this.set({ state: available ? "boşta, görev bekleniyor" : "ara veriyor" });
+    this.set({ state: available ? "idle, waiting for task" : "paused" });
   }
 
   private async onMessage(msg: Record<string, unknown>) {
@@ -173,7 +173,7 @@ class VolunteerController {
       case "welcome": {
         this.heartbeatMs = Number(msg.heartbeatMs ?? 5000);
         if (typeof msg.workerId === "string") lsSet("vc.workerId", msg.workerId);
-        this.set({ conn: "bağlı", connCls: "ok", workerId: String(msg.workerId ?? "—"), state: "iş talebi gönderiliyor" });
+        this.set({ conn: "connected", connCls: "ok", workerId: String(msg.workerId ?? "—"), state: "requesting work" });
         this.setAvailable(true);
         break;
       }
@@ -188,7 +188,7 @@ class VolunteerController {
 
   private async runAssignment(msg: Record<string, unknown>) {
     const module = String(msg.module);
-    this.set({ state: `çalışıyor: ${module} (#${msg.replicaId})` });
+    this.set({ state: `running: ${module} (#${msg.replicaId})` });
     const impl = this.cfg.impl ?? "wasm";
     const res = await this.client.run(module, String(msg.input), impl, Number(msg.deadlineMs ?? 120000), msg.moduleHash as string | undefined);
     const cooling = this.cooldownMs > 0;
@@ -207,10 +207,10 @@ class VolunteerController {
     if (res.status === "ok") this.done++;
     this.set({
       done: this.done,
-      last: `${module}: ${res.status === "ok" ? "tamam" : "HATA"}, ${(res.durationMs ?? 0).toFixed(1)} ms`,
+      last: `${module}: ${res.status === "ok" ? "ok" : "ERROR"}, ${(res.durationMs ?? 0).toFixed(1)} ms`,
     });
     if (cooling) setTimeout(() => this.setAvailable(true), this.cooldownMs);
-    else this.set({ state: "boşta, görev bekleniyor" });
+    else this.set({ state: "idle, waiting for task" });
   }
 }
 

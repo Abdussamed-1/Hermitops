@@ -46,21 +46,21 @@ export default function BenchmarkPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Kıyas</h1>
-        <p className="text-muted-foreground">Belirlenimci görevleri tarayıcıda WASM ve saf JS ile çalıştırıp süreleri karşılaştırır.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Benchmark</h1>
+        <p className="text-muted-foreground">Runs deterministic tasks in the browser with WASM and pure JS and compares the timings.</p>
       </div>
       <Card>
         <CardHeader>
           <CardTitle>WASM vs JS</CardTitle>
-          <CardDescription>WASM paketi (/pkg) derlenmemişse WASM sütunu boş kalır (yalnızca JS).</CardDescription>
+          <CardDescription>If the WASM bundle (/pkg) isn't built, the WASM column stays empty (JS only).</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Button onClick={run} disabled={busy}>{busy ? "Çalışıyor…" : "Kıyası çalıştır"}</Button>
+          <Button onClick={run} disabled={busy}>{busy ? "Running…" : "Run benchmark"}</Button>
           {rows.length > 0 && (
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
-                  <th className="py-2 font-medium">Modül</th>
+                  <th className="py-2 font-medium">Module</th>
                   <th className="py-2 text-right font-medium">WASM (ms)</th>
                   <th className="py-2 text-right font-medium">JS (ms)</th>
                   <th className="py-2 text-right font-medium">JS/WASM</th>

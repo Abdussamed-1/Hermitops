@@ -42,25 +42,25 @@ export function WorkersPanel({ intervalMs = 1500 }: { intervalMs?: number }) {
       <CardHeader className="border-b bg-muted/20">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2 text-lg"><RadioTower className="text-primary" /> Canlı iş dağıtımı</CardTitle>
-            <CardDescription className="mt-1">İş talep eden gönüllüler ve koordinatörün anlık atamaları.</CardDescription>
+            <CardTitle className="flex items-center gap-2 text-lg"><RadioTower className="text-primary" /> Live job distribution</CardTitle>
+            <CardDescription className="mt-1">Volunteers requesting work and the coordinator's live assignments.</CardDescription>
           </div>
-          <Badge variant={!reachable ? "destructive" : online > 0 ? "success" : "secondary"}>{!reachable ? "bağlantı yok" : `${online} gönüllü çevrimiçi`}</Badge>
+          <Badge variant={!reachable ? "destructive" : online > 0 ? "success" : "secondary"}>{!reachable ? "no connection" : `${online} volunteers online`}</Badge>
         </div>
       </CardHeader>
       <CardContent className="space-y-5 pt-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <DistributionMetric icon={Users} label="Çevrimiçi" value={online} />
-          <DistributionMetric icon={Activity} label="Çalışıyor" value={busy} accent />
-          <DistributionMetric icon={CircleDot} label="İş bekliyor" value={waiting} />
-          <DistributionMetric icon={ShieldCheck} label="Güvenilir" value={trusted} />
+          <DistributionMetric icon={Users} label="Online" value={online} />
+          <DistributionMetric icon={Activity} label="Working" value={busy} accent />
+          <DistributionMetric icon={CircleDot} label="Waiting" value={waiting} />
+          <DistributionMetric icon={ShieldCheck} label="Trusted" value={trusted} />
         </div>
         {!reachable && !workers ? (
-          <div className="rounded-xl border border-destructive/25 bg-destructive/5 p-5 text-sm text-destructive">Koordinatöre ulaşılamıyor. API ve `NEXT_PUBLIC_COORDINATOR_URL` ayarını kontrol edin.</div>
+          <div className="rounded-xl border border-destructive/25 bg-destructive/5 p-5 text-sm text-destructive">Can't reach the coordinator. Check the API and the `NEXT_PUBLIC_COORDINATOR_URL` setting.</div>
         ) : !workers ? (
-          <p className="text-sm text-muted-foreground">Yükleniyor…</p>
+          <p className="text-sm text-muted-foreground">Loading…</p>
         ) : workers.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center"><Cpu className="mx-auto mb-3 text-muted-foreground" /><p className="text-sm font-medium">Henüz iş talep eden gönüllü yok</p><p className="mt-1 text-sm text-muted-foreground">Gönüllü panelinden katkı başlatıldığında cihaz burada görünür.</p></div>
+          <div className="rounded-xl border border-dashed p-8 text-center"><Cpu className="mx-auto mb-3 text-muted-foreground" /><p className="text-sm font-medium">No volunteers have requested work yet</p><p className="mt-1 text-sm text-muted-foreground">A device appears here once a contribution is started from the volunteer panel.</p></div>
         ) : (
           <ul className="grid gap-2">
             {workers.map((w) => (
@@ -69,10 +69,10 @@ export function WorkersPanel({ intervalMs = 1500 }: { intervalMs?: number }) {
                   <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", w.busy ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}><Cpu size={17} /></span>
                   <div className="min-w-0">
                     <span className="truncate font-mono text-xs">{short(w.id)}</span>
-                    <p className="text-xs text-muted-foreground">{deviceName(w.deviceClass)} · itibar {(w.reputation * 100).toFixed(0)}%</p>
+                    <p className="text-xs text-muted-foreground">{deviceName(w.deviceClass)} · reputation {(w.reputation * 100).toFixed(0)}%</p>
                   </div>
-                  {w.flagged && <Badge variant="destructive">uyarı ×{w.caught}</Badge>}
-                  {w.trusted && !w.flagged && <Badge variant="outline">güvenilir</Badge>}
+                  {w.flagged && <Badge variant="destructive">flag ×{w.caught}</Badge>}
+                  {w.trusted && !w.flagged && <Badge variant="outline">trusted</Badge>}
                 </div>
                 <div className="flex items-center gap-3">
                   <WorkerStatus w={w} />
@@ -91,20 +91,20 @@ function DistributionMetric({ icon: Icon, label, value, accent = false }: { icon
 }
 
 function deviceName(device: string) {
-  return ({ desktop: "Masaüstü", mobile: "Mobil", tablet: "Tablet", node: "Node" } as Record<string, string>)[device] ?? "Cihaz";
+  return ({ desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", node: "Node" } as Record<string, string>)[device] ?? "Device";
 }
 
 function WorkerStatus({ w }: { w: Worker }) {
   let label: string;
   let cls: string;
   if (w.doing) {
-    label = w.doing.spot ? "Sınama görevi" : `${w.doing.module ?? "Görev"} · ${w.doing.task ?? ""}`;
+    label = w.doing.spot ? "Spot-check" : `${w.doing.module ?? "Task"} · ${w.doing.task ?? ""}`;
     cls = "bg-primary/10 text-primary";
   } else if (!w.available) {
-    label = "Ara veriyor";
+    label = "Paused";
     cls = "bg-amber-500/10 text-amber-600";
   } else {
-    label = "İş bekliyor";
+    label = "Waiting for work";
     cls = "bg-muted text-muted-foreground";
   }
   return <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", cls)}>{label}</span>;

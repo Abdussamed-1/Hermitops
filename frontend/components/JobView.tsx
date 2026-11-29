@@ -7,9 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usdc, short, explorerTx } from "@/lib/utils";
 
 function statusBadge(status: string) {
-  if (status === "COMPLETED") return <Badge variant="success">tamamlandı</Badge>;
-  if (status === "FAILED") return <Badge variant="destructive">başarısız</Badge>;
-  return <Badge variant="secondary">çalışıyor</Badge>;
+  if (status === "COMPLETED") return <Badge variant="success">completed</Badge>;
+  if (status === "FAILED") return <Badge variant="destructive">failed</Badge>;
+  return <Badge variant="secondary">running</Badge>;
 }
 
 /** Bir işin canlı durumu: defter, worker ödemeleri + iade (zincir imzalarıyla), hileci özeti. */
@@ -30,7 +30,7 @@ export function JobView({ jobId }: { jobId: string }) {
   }, [jobId, job?.status, job]);
 
   if (error && !job) return <p className="text-sm text-destructive">{error}</p>;
-  if (!job) return <p className="text-sm text-muted-foreground">İş yükleniyor…</p>;
+  if (!job) return <p className="text-sm text-muted-foreground">Loading job…</p>;
 
   const p = job.payment;
   const payouts = p?.payouts ?? [];
@@ -46,32 +46,32 @@ export function JobView({ jobId }: { jobId: string }) {
           {statusBadge(job.status)}
         </div>
         <div className="text-xs text-muted-foreground">
-          {job.tasks.length} görev · zamanlayıcı {job.scheduler} · doğrulayıcı {job.verifier}
-          {job.spotchecks > 0 && ` · ${job.spotchecks} sınama`}
+          {job.tasks.length} tasks · scheduler {job.scheduler} · verifier {job.verifier}
+          {job.spotchecks > 0 && ` · ${job.spotchecks} spot-checks`}
         </div>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {p && (
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-            <Metric label="Üst sınır" value={usdc(p.capAtomic)} />
-            <Metric label="Gerçekleşen" value={usdc(p.realizedAtomic)} />
-            <Metric label="İade" value={usdc(p.refundDueAtomic)} />
-            <Metric label="Ödeyen" value={short(p.payer)} />
+            <Metric label="Cap" value={usdc(p.capAtomic)} />
+            <Metric label="Realized" value={usdc(p.realizedAtomic)} />
+            <Metric label="Refund" value={usdc(p.refundDueAtomic)} />
+            <Metric label="Payer" value={short(p.payer)} />
           </div>
         )}
 
         {replicas && (
           <div className="rounded-md border bg-muted/40 p-3 text-xs">
-            <div className="font-medium">Doğrulama</div>
+            <div className="font-medium">Verification</div>
             <div className="text-muted-foreground">
-              {job.tasks.length} görev → {totalReplicas} kopya
+              {job.tasks.length} tasks → {totalReplicas} replicas
               {cheaters.workers > 0 ? (
                 <>
                   {" · "}
-                  <span className="text-amber-600">{cheaters.workers} worker yakalandı</span>, {cheaters.unpaid} kopya ödenmedi
+                  <span className="text-amber-600">{cheaters.workers} workers caught</span>, {cheaters.unpaid} replicas unpaid
                 </>
               ) : (
-                " · uyuşmazlık yok"
+                " · no mismatch"
               )}
             </div>
           </div>
@@ -79,17 +79,17 @@ export function JobView({ jobId }: { jobId: string }) {
 
         {(workerPayouts.length > 0 || p?.refundTransaction) && (
           <div className="space-y-1">
-            <div className="text-xs font-medium text-muted-foreground">Zincir üstü ödemeler</div>
+            <div className="text-xs font-medium text-muted-foreground">On-chain payments</div>
             {workerPayouts.map((x) => (
-              <PayoutRow key={x.payee} label={`Worker ${short(x.payee)} (${x.units ?? 0} birim)`} amount={x.amountAtomic} status={x.status} tx={x.transaction} />
+              <PayoutRow key={x.payee} label={`Worker ${short(x.payee)} (${x.units ?? 0} units)`} amount={x.amountAtomic} status={x.status} tx={x.transaction} />
             ))}
-            {p?.refundTransaction && <PayoutRow label="Alıcı iadesi" amount={p.refundDueAtomic ?? 0} status="confirmed" tx={p.refundTransaction} />}
+            {p?.refundTransaction && <PayoutRow label="Buyer refund" amount={p.refundDueAtomic ?? 0} status="confirmed" tx={p.refundTransaction} />}
           </div>
         )}
 
         {p?.transaction && (
           <a className="inline-block text-xs text-primary hover:underline" href={explorerTx(p.transaction)} target="_blank" rel="noreferrer">
-            x402 ödeme imzası: {short(p.transaction)} →
+            x402 payment signature: {short(p.transaction)} →
           </a>
         )}
       </CardContent>

@@ -21,11 +21,11 @@ export function ComputeNetwork({ running, connected, done }: { running: boolean;
       <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-emerald-400/15 blur-3xl" />
       <div className="relative flex items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300"><Sparkles size={14} /> Canlı ağ</div>
-          <p className="mt-2 text-sm text-white/55">Tarayıcı tabanlı işlem katmanı</p>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300"><Sparkles size={14} /> Live network</div>
+          <p className="mt-2 text-sm text-white/55">Browser-based compute layer</p>
         </div>
         <div className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", active ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : running ? "border-amber-300/25 bg-amber-300/10 text-amber-200" : "border-white/10 bg-white/5 text-white/45")}>
-          {active ? "İş talep ediyor" : running ? "Bağlanıyor" : "Beklemede"}
+          {active ? "Requesting work" : running ? "Connecting" : "Idle"}
         </div>
       </div>
 
@@ -69,9 +69,9 @@ export function ComputeNetwork({ running, connected, done }: { running: boolean;
       </div>
 
       <div className="relative grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[.04] py-3 text-center">
-        <NetworkStat label="Protokol" value="WASM" />
-        <NetworkStat label="Doğrulanan" value={String(done)} />
-        <NetworkStat label="Gecikme" value={connected ? "Canlı" : "—"} active={connected} />
+        <NetworkStat label="Protocol" value="WASM" />
+        <NetworkStat label="Verified" value={String(done)} />
+        <NetworkStat label="Latency" value={connected ? "Live" : "—"} active={connected} />
       </div>
     </div>
   );
@@ -83,10 +83,10 @@ function NetworkStat({ label, value, active = false }: { label: string; value: s
 
 export function ConnectionRail({ connected, running }: { connected: boolean; running: boolean }) {
   const steps = [
-    { label: "Kimlik", done: running },
+    { label: "Identity", done: running },
     { label: "WebSocket", done: connected },
-    { label: "İş talebi", done: connected },
-    { label: "Görev", done: false },
+    { label: "Work request", done: connected },
+    { label: "Task", done: false },
   ];
 
   return (

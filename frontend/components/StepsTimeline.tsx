@@ -5,20 +5,20 @@ import { short, usdc, explorerTx } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 const LABELS: Record<string, string> = {
-  request: "İstek",
-  payment_required: "402 Ödeme gerekli",
-  signed: "Alıcı imzaladı",
-  settled: "Zincirde kesinleşti",
-  rejected: "Reddedildi",
+  request: "Request",
+  payment_required: "402 Payment required",
+  signed: "Buyer signed",
+  settled: "Settled on-chain",
+  rejected: "Rejected",
 };
 
 function detailText(s: BuyStep): string {
   const d = s.detail ?? {};
   if (s.kind === "request") return `${d.method ?? "POST"} ${d.path ?? "/jobs"}`;
   if (s.kind === "payment_required") return `${usdc(typeof d.amountAtomic === "number" ? d.amountAtomic : null)} · Devnet USDC → ${short(d.payTo as string)}`;
-  if (s.kind === "signed") return "PAYMENT-SIGNATURE başlığıyla yeniden gönderildi";
-  if (s.kind === "settled") return `${short(d.jobId as string)} · imza ${short(d.transaction as string)}`;
-  if (s.kind === "rejected") return String(d.error ?? "ödeme reddedildi");
+  if (s.kind === "signed") return "Resent with PAYMENT-SIGNATURE header";
+  if (s.kind === "settled") return `${short(d.jobId as string)} · signature ${short(d.transaction as string)}`;
+  if (s.kind === "rejected") return String(d.error ?? "payment rejected");
   return "";
 }
 

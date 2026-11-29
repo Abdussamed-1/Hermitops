@@ -26,7 +26,7 @@ const OperatorContext = createContext<OperatorContextValue | null>(null);
 
 export function useOperatorContext(): OperatorContextValue {
   const ctx = useContext(OperatorContext);
-  if (!ctx) throw new Error("useOperatorContext OperatorGate içinde kullanılmalı");
+  if (!ctx) throw new Error("useOperatorContext must be used within OperatorGate");
   return ctx;
 }
 
@@ -76,16 +76,16 @@ function GuardedOperator({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, [isLoaded, isSignedIn, userId, client]);
 
-  if (!isLoaded || state.loading) return <Centered><Loader2 className="animate-spin text-primary" /> <span className="text-muted-foreground">Yetki denetleniyor…</span></Centered>;
+  if (!isLoaded || state.loading) return <Centered><Loader2 className="animate-spin text-primary" /> <span className="text-muted-foreground">Checking access…</span></Centered>;
 
   if (!isSignedIn) {
     return (
       <AccessCard
         icon={<ShieldCheck className="text-primary" />}
-        title="Operatör girişi"
-        description="Operatör konsoluna erişmek için hesabınla giriş yap. Yetkin veritabanından doğrulanır."
+        title="Operator sign-in"
+        description="Sign in with your account to access the operator console. Your authorization is verified from the database."
       >
-        <SignInButton mode="modal"><Button className="w-full">Giriş yap</Button></SignInButton>
+        <SignInButton mode="modal"><Button className="w-full">Sign in</Button></SignInButton>
         <VolunteerLink />
       </AccessCard>
     );
@@ -95,10 +95,10 @@ function GuardedOperator({ children }: { children: React.ReactNode }) {
     return (
       <AccessCard
         icon={<ShieldAlert className="text-amber-500" />}
-        title="Erişim yetkin yok"
+        title="No access"
         description={state.error
-          ? `Yetki okunamadı: ${state.error}`
-          : `${user?.primaryEmailAddress?.emailAddress ?? "Bu hesap"} operatör olarak tanımlı değil. Bir yönetici seni konsoldaki “Operatörler” bölümünden ekleyebilir.`}
+          ? `Could not read authorization: ${state.error}`
+          : `${user?.primaryEmailAddress?.emailAddress ?? "This account"} is not registered as an operator. An admin can add you from the “Operators” section of the console.`}
       >
         <VolunteerLink primary />
       </AccessCard>
@@ -126,9 +126,9 @@ function DevNotice() {
     <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
       <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-500" />
       <p className="text-muted-foreground">
-        <span className="font-medium text-foreground">Geliştirme modu:</span> Clerk/Supabase anahtarları ayarlı
-        olmadığından operatör yetkisi doğrulanmıyor. Üretimde <code>frontend/.env.local</code> içine Supabase
-        anahtarlarını ekleyin.
+        <span className="font-medium text-foreground">Development mode:</span> Operator authorization is not being
+        verified because the Clerk/Supabase keys are not set. In production, add the Supabase keys to
+        <code>frontend/.env.local</code>.
       </p>
     </div>
   );
@@ -156,7 +156,7 @@ function AccessCard({ icon, title, description, children }: { icon: React.ReactN
 function VolunteerLink({ primary }: { primary?: boolean }) {
   return (
     <Link href="/" className="inline-flex items-center justify-center gap-2">
-      <Button variant={primary ? "default" : "outline"} className="w-full"><HeartHandshake size={16} /> Gönüllü paneline dön</Button>
+      <Button variant={primary ? "default" : "outline"} className="w-full"><HeartHandshake size={16} /> Back to volunteer panel</Button>
     </Link>
   );
 }

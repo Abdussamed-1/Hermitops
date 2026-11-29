@@ -13,11 +13,11 @@ export default function OperatorLayout({ children }: { children: React.ReactNode
         <div className="container flex h-16 items-center justify-between">
           <Link href="/panel" className="flex items-center gap-3 font-semibold tracking-tight">
             <img src="/favicon.png" alt="HermitOps" className="h-8 w-8 rounded-[0.7rem] object-cover" />
-            HermitOps <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Operatör</span>
+            HermitOps <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Operator</span>
           </Link>
           <div className="flex items-center gap-3">
             <OperatorAccount />
-            <Link href="/" className="inline-flex items-center gap-2 rounded-full border bg-card/60 px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground"><HeartHandshake size={16} /> Gönüllü paneli</Link>
+            <Link href="/" className="inline-flex items-center gap-2 rounded-full border bg-card/60 px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground"><HeartHandshake size={16} /> Volunteer panel</Link>
           </div>
         </div>
       </header>

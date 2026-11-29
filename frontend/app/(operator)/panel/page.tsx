@@ -43,7 +43,7 @@ export default function ConsolePage() {
   const [quote, setQuote] = useState<Quote | null>(null);
 
   // Akıllı plan
-  const [prompt, setPrompt] = useState("üç görseli bulanıklaştır, bir matris çarp, sonuçları özetle");
+  const [prompt, setPrompt] = useState("blur three images, multiply a matrix, summarize the results");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planning, setPlanning] = useState(false);
 
@@ -122,7 +122,7 @@ export default function ConsolePage() {
     reset(); setPending(true);
     try {
       const out = await api.agent.approve(plan.planId);
-      if (out.jobId) setJobId(out.jobId); else setError("Onay beklenen işi döndürmedi.");
+      if (out.jobId) setJobId(out.jobId); else setError("Approval did not return the expected job.");
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setPending(false); }
   }
 
@@ -132,85 +132,85 @@ export default function ConsolePage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <span className="eyebrow"><Workflow /> Operatör konsolu</span>
-        <h1 className="text-3xl font-semibold tracking-[-0.03em]">İş oluştur, öde ve dağıt</h1>
+        <span className="eyebrow"><Workflow /> Operator console</span>
+        <h1 className="text-3xl font-semibold tracking-[-0.03em]">Create, pay, and dispatch jobs</h1>
         <p className="max-w-3xl text-muted-foreground">
-          Hazır bir iş akışı seç ya da doğal dilde tarif et; ajan grafı kursun. Teklifi gör, Phantom ile öde;
-          hileci tespiti ve ödeme/iade zincirde kesinleşsin.
-          {operator && <span className="ml-1 text-xs">· {operator.display_name ?? operator.email ?? "operatör"}{operator.role === "admin" ? " (admin)" : ""}</span>}
+          Pick a ready-made workflow or describe one in natural language and let the agent build the graph.
+          See the quote, pay with Phantom; cheater detection and payment/refund settle on-chain.
+          {operator && <span className="ml-1 text-xs">· {operator.display_name ?? operator.email ?? "operator"}{operator.role === "admin" ? " (admin)" : ""}</span>}
         </p>
       </div>
 
       {/* Mod seçici: iki ayrı sayfa yerine tek konsolda iki giriş yolu. */}
       <div className="inline-flex rounded-xl border bg-card/50 p-1">
-        <ModeTab active={mode === "ready"} onClick={() => setMode("ready")} icon={BriefcaseBusiness} label="Hazır iş akışı" />
-        <ModeTab active={mode === "agent"} onClick={() => setMode("agent")} icon={Sparkles} label="Akıllı plan"
-          hint={agentInfo ? (agentInfo.llm ? "LLM" : "kural tabanlı") : undefined} />
+        <ModeTab active={mode === "ready"} onClick={() => setMode("ready")} icon={BriefcaseBusiness} label="Ready workflow" />
+        <ModeTab active={mode === "agent"} onClick={() => setMode("agent")} icon={Sparkles} label="Smart plan"
+          hint={agentInfo ? (agentInfo.llm ? "LLM" : "rule-based") : undefined} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>{mode === "ready" ? "İş akışı" : "Görev"}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{mode === "ready" ? "Workflow" : "Task"}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {mode === "ready" ? (
               <>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Örnek DAG">
+                  <Field label="Example DAG">
                     <Select value={name} onChange={(e) => setName(e.target.value)}>
-                      {examples.map((ex) => (<option key={ex.name} value={ex.name}>{ex.name} ({ex.tasks} görev)</option>))}
+                      {examples.map((ex) => (<option key={ex.name} value={ex.name}>{ex.name} ({ex.tasks} tasks)</option>))}
                     </Select>
                   </Field>
-                  <Field label="Bütçe (USDC)"><Input type="number" min="0.001" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
-                  <Field label="Zamanlayıcı">
+                  <Field label="Budget (USDC)"><Input type="number" min="0.001" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
+                  <Field label="Scheduler">
                     <Select value={scheduler} onChange={(e) => setScheduler(e.target.value)}>
                       {SCHEDULERS.map((s) => (<option key={s} value={s}>{s}</option>))}
                     </Select>
                   </Field>
-                  <Field label="Doğrulayıcı">
+                  <Field label="Verifier">
                     <Select value={verifier} onChange={(e) => setVerifier(e.target.value)}>
                       {VERIFIERS.map((v) => (<option key={v} value={v}>{v}</option>))}
                     </Select>
                   </Field>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={getQuote} disabled={!dag || pending}>Teklif al</Button>
-                  <Button onClick={readyPayPhantom} disabled={!dag || pending}>Phantom ile öde</Button>
-                  {demo?.buyerAvailable && <Button variant="secondary" onClick={readyPayServer} disabled={!dag || pending}>Öde ve gönder (sunucu)</Button>}
+                  <Button variant="outline" onClick={getQuote} disabled={!dag || pending}>Get quote</Button>
+                  <Button onClick={readyPayPhantom} disabled={!dag || pending}>Pay with Phantom</Button>
+                  {demo?.buyerAvailable && <Button variant="secondary" onClick={readyPayServer} disabled={!dag || pending}>Pay & submit (server)</Button>}
                 </div>
                 {quote && (
                   <div className="rounded-md border p-3">
                     <div className="text-2xl font-semibold tabular-nums">{usdc(quote.capAtomic)}</div>
-                    <div className="text-xs text-muted-foreground">üst sınır (gerçekleşen genelde daha düşük; fark iade edilir)</div>
-                    {overBudget && <div className="mt-1 text-xs text-destructive">Üst sınır bütçeyi aşıyor — bütçeyi en az {usdc(quote.capAtomic)} yapın.</div>}
+                    <div className="text-xs text-muted-foreground">cap (actual is usually lower; the difference is refunded)</div>
+                    {overBudget && <div className="mt-1 text-xs text-destructive">Cap exceeds budget — set budget to at least {usdc(quote.capAtomic)}.</div>}
                   </div>
                 )}
               </>
             ) : (
               <>
-                <Field label="Doğal dil görev">
+                <Field label="Natural-language task">
                   <textarea
                     className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     value={prompt} onChange={(e) => setPrompt(e.target.value)} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Bütçe (USDC)"><Input type="number" min="0.001" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
-                  <Field label="Doğrulayıcı">
+                  <Field label="Budget (USDC)"><Input type="number" min="0.001" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
+                  <Field label="Verifier">
                     <Select value={verifier} onChange={(e) => setVerifier(e.target.value)}>
                       {VERIFIERS.map((v) => (<option key={v} value={v}>{v}</option>))}
                     </Select>
                   </Field>
                 </div>
-                <Button onClick={makePlan} disabled={planning || !prompt.trim()}>{planning ? "Planlanıyor…" : "Planı oluştur"}</Button>
+                <Button onClick={makePlan} disabled={planning || !prompt.trim()}>{planning ? "Planning…" : "Create plan"}</Button>
                 {plan && (
                   <div className="space-y-2 rounded-md border p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium">{plan.dag.tasks.length} görevlik iş akışı</span>
-                      <Badge variant={plan.withinBudget ? "success" : "destructive"}>üst sınır {usdc(plan.quote.capAtomic)}</Badge>
+                      <span className="text-sm font-medium">{plan.dag.tasks.length}-task workflow</span>
+                      <Badge variant={plan.withinBudget ? "success" : "destructive"}>cap {usdc(plan.quote.capAtomic)}</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">{plan.explanation}</p>
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <Button size="sm" onClick={planPayPhantom} disabled={pending || !plan.withinBudget}>Phantom ile öde</Button>
-                      {agentInfo?.buyerAvailable && <Button size="sm" variant="secondary" onClick={planApproveServer} disabled={pending || !plan.withinBudget}>Onayla (sunucu)</Button>}
+                      <Button size="sm" onClick={planPayPhantom} disabled={pending || !plan.withinBudget}>Pay with Phantom</Button>
+                      {agentInfo?.buyerAvailable && <Button size="sm" variant="secondary" onClick={planApproveServer} disabled={pending || !plan.withinBudget}>Approve (server)</Button>}
                     </div>
                   </div>
                 )}
@@ -221,14 +221,14 @@ export default function ConsolePage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Graf</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Graph</CardTitle></CardHeader>
           <CardContent><DagGraph dag={activeDag} /></CardContent>
         </Card>
       </div>
 
       {(steps.length > 0 || pending) && (
         <Card>
-          <CardHeader><CardTitle>Ödeme akışı</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Payment flow</CardTitle></CardHeader>
           <CardContent><StepsTimeline steps={steps} pending={pending} error={error} /></CardContent>
         </Card>
       )}

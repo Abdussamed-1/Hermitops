@@ -31,7 +31,7 @@ export class WorkerClient {
     this.worker.onmessage = (e: MessageEvent) => this.onMessage(e.data as TaskResult);
     this.worker.onerror = (e) => {
       e.preventDefault();
-      this.failAll(`worker error: ${e.message || "başlatılamadı (modül worker desteklenmiyor?)"}`);
+      this.failAll(`worker error: ${e.message || "failed to start (module worker unsupported?)"}`);
     };
   }
 
@@ -72,7 +72,7 @@ export class WorkerClient {
       const timer = setTimeout(() => {
         this.pending.delete(taskId);
         this.restart();
-        resolve({ taskId, status: "error", output: `zaman aşımı: ${timeoutMs} ms`, durationMs: 0 });
+        resolve({ taskId, status: "error", output: `timeout: ${timeoutMs} ms`, durationMs: 0 });
       }, timeoutMs);
       this.pending.set(taskId, { resolve, timer });
       this.worker.postMessage({ taskId, module, input, impl, ...(moduleHash ? { moduleHash } : {}) });

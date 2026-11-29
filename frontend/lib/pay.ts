@@ -33,12 +33,12 @@ async function tokenBalanceAtomic(rpcUrl: string, owner: string): Promise<bigint
       params: [associatedUsdcAddress(owner), { encoding: "jsonParsed", commitment: "confirmed" }],
     }),
   });
-  if (!response.ok) throw new Error(`Devnet USDC hesabı kontrol edilemedi (RPC ${response.status}).`);
+  if (!response.ok) throw new Error(`Could not check Devnet USDC account (RPC ${response.status}).`);
   const body = (await response.json()) as {
     result?: { value?: { data?: { parsed?: { info?: { tokenAmount?: { amount?: string } } } } } | null };
     error?: { message?: string };
   };
-  if (body.error) throw new Error(body.error.message ?? "Devnet USDC hesabı kontrol edilemedi.");
+  if (body.error) throw new Error(body.error.message ?? "Could not check Devnet USDC account.");
   const amount = body.result?.value?.data?.parsed?.info?.tokenAmount?.amount;
   return typeof amount === "string" ? BigInt(amount) : null;
 }
@@ -50,15 +50,15 @@ async function assertPaymentAccounts(rpcUrl: string, payer: string, payTo: strin
     tokenBalanceAtomic(rpcUrl, payTo),
   ]);
   if (receiverBalance === null) {
-    throw new Error("Platformun Devnet USDC alıcı hesabı bulunamadı. Coordinator yapılandırması düzeltilmeli.");
+    throw new Error("The platform's Devnet USDC receiver account was not found. The coordinator configuration needs fixing.");
   }
   if (payerBalance === null) {
-    throw new Error("Phantom cüzdanınızda Devnet USDC token hesabı bulunamadı. Bu adrese Devnet USDC ekleyip tekrar deneyin.");
+    throw new Error("No Devnet USDC token account found in your Phantom wallet. Add Devnet USDC to this address and try again.");
   }
   if (payerBalance < required) {
     const have = Number(payerBalance) / 1e6;
     const need = Number(required) / 1e6;
-    throw new Error(`Phantom Devnet USDC bakiyesi yetersiz: ${have.toLocaleString("tr-TR", { minimumFractionDigits: 6 })} USDC var, ${need.toLocaleString("tr-TR", { minimumFractionDigits: 6 })} USDC gerekli.`);
+    throw new Error(`Insufficient Phantom Devnet USDC balance: have ${have.toLocaleString("en-US", { minimumFractionDigits: 6 })} USDC, need ${need.toLocaleString("en-US", { minimumFractionDigits: 6 })} USDC.`);
   }
 }
 
@@ -107,7 +107,7 @@ function phantomSigner(provider: PhantomProvider, address: string) {
         const keys = (msg.staticAccountKeys ?? msg.getAccountKeys?.().staticAccountKeys ?? []).map((k) => k.toBase58());
         const idx = keys.indexOf(address);
         const sig = signed.signatures[idx >= 0 ? idx : 0];
-        if (!sig || sig.length !== 64) throw new Error("Phantom imzası alınamadı (beklenen 64 bayt).");
+        if (!sig || sig.length !== 64) throw new Error("Could not get Phantom signature (expected 64 bytes).");
         results.push({ [address]: sig });
       }
       return results;
@@ -185,28 +185,28 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
     }
     const rpcGatewayError = /Solana error #8100002/i.test(msg)
       && /(?:statusCode|code)=(?:429|5\d\d)|Bad Gateway/i.test(solanaDetail);
-    const fmt = (atomic: number) => (atomic / 1e6).toLocaleString("tr-TR", { minimumFractionDigits: 6 });
+    const fmt = (atomic: number) => (atomic / 1e6).toLocaleString("en-US", { minimumFractionDigits: 6 });
     if (/create payment payload.*(?:404|not found)/i.test(msg) || /HTTP error \(404\)/i.test(msg)) {
       throw new Error(
-        "Ödeme RPC vekili bulunamadı. Coordinator eski bir sürümle çalışıyor olabilir; coordinator'ı yeniden başlatıp tekrar deneyin.",
+        "Payment RPC proxy not found. The coordinator may be running an old version; restart the coordinator and try again.",
       );
     }
     if (rpcGatewayError || /create payment payload.*(?:502|fetch failed)/i.test(msg) || /HTTP error \(502\)/i.test(msg)) {
       throw new Error(
-        "Solana Devnet RPC geçidi geçici olarak yanıt vermedi. Coordinator yedek RPC'ye geçecek; lütfen bir kez daha deneyin.",
+        "The Solana Devnet RPC gateway didn't respond temporarily. The coordinator will fall back to a backup RPC; please try once more.",
       );
     }
     if (/create payment payload.*429|HTTP error \(429\)|Too Many Requests/i.test(msg)) {
-      throw new Error("Solana Devnet RPC istek sınırına ulaştı. Coordinator otomatik yeniden denedi; birkaç saniye bekleyip tekrar deneyin.");
+      throw new Error("The Solana Devnet RPC hit its rate limit. The coordinator retried automatically; wait a few seconds and try again.");
     }
     if (/filtered out by policies/i.test(msg)) {
       const required = box.required;
       if (required && required.amountAtomic > Number(maxAtomic)) {
         throw new Error(
-          `Gerekli tutar ${fmt(required.amountAtomic)} USDC, bütçenizi (${fmt(Number(maxAtomic))} USDC) aşıyor. Bütçeyi en az ${fmt(required.amountAtomic)} USDC yapıp tekrar deneyin.`,
+          `The required amount ${fmt(required.amountAtomic)} USDC exceeds your budget (${fmt(Number(maxAtomic))} USDC). Set the budget to at least ${fmt(required.amountAtomic)} USDC and try again.`,
         );
       }
-      throw new Error("Ödeme gereksinimleri istemci politikasıyla elendi (yalnızca Devnet USDC, en fazla bütçe). Bütçeyi ve ağın Devnet olduğunu kontrol edin.");
+      throw new Error("Payment requirements were filtered out by the client policy (Devnet USDC only, max budget). Check the budget and that the network is Devnet.");
     }
     throw e;
   }
@@ -216,9 +216,9 @@ export async function hermitPay({ provider, address, maxAtomic, url, body, onSte
     step("settled", { jobId: out.jobId, transaction: out.payment?.transaction, payer: out.payment?.payer });
     return { ok: true, jobId: out.jobId, payment: out.payment };
   }
-  const rawError = out.error ?? `durum ${res.status}`;
+  const rawError = out.error ?? `status ${res.status}`;
   const error = /invalid_exact_svm_transaction_simulation_failed/i.test(rawError)
-    ? "Solana işlem simülasyonu başarısız oldu. Devnet USDC hesabınızın ve bakiyenizin yeterli olduğunu kontrol edip yeni bir ödeme isteği oluşturun."
+    ? "Solana transaction simulation failed. Check that your Devnet USDC account and balance are sufficient, then create a new payment request."
     : rawError;
   return { ok: false, status: res.status, error };
 }

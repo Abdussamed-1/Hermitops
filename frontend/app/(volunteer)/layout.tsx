@@ -10,7 +10,7 @@ export default function VolunteerLayout({ children }: { children: React.ReactNod
           <Link href="/" className="flex items-center gap-3 font-semibold tracking-tight">
             <img src="/favicon.png" alt="HermitOps" className="h-8 w-8 rounded-[0.7rem] object-cover" />
             <span>Hermit<span className="text-primary">Ops</span></span>
-            <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Gönüllü</span>
+            <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Volunteer</span>
           </Link>
           <div className="flex items-center gap-3 text-sm">
             <VolunteerAccount />

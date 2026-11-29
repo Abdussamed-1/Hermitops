@@ -4,8 +4,8 @@ import "@fontsource-variable/manrope";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Gönüllü Hesaplama",
-  description: "Tarayıcı tabanlı gönüllü hesaplama platformu — gönüllü katkısı, operatör paneli ve x402 ödemeleri.",
+  title: "Volunteer Compute",
+  description: "Browser-based volunteer computing platform — volunteer contribution, operator console, and x402 payments.",
   icons: { icon: "/favicon.png", apple: "/favicon.png" },
 };
 
@@ -14,7 +14,7 @@ const themeScript = `try{var m=matchMedia('(prefers-color-scheme: dark)');var se
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

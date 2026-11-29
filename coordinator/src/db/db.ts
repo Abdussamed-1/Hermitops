@@ -8,7 +8,8 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS workers (
   id TEXT PRIMARY KEY, user_agent TEXT, device_class TEXT,
   first_seen INTEGER, last_seen INTEGER,
-  alpha REAL DEFAULT 0, beta REAL DEFAULT 0, speed_ema REAL, wallet TEXT
+  alpha REAL DEFAULT 0, beta REAL DEFAULT 0, speed_ema REAL, wallet TEXT,
+  clerk_user_id TEXT
 );
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY, dag_json TEXT NOT NULL,
@@ -45,6 +46,11 @@ CREATE TABLE IF NOT EXISTS payouts (
 CREATE TABLE IF NOT EXISTS log (
   t INTEGER, level TEXT, event TEXT, detail TEXT
 );
+CREATE TABLE IF NOT EXISTS operator_applications (
+  id TEXT PRIMARY KEY, clerk_user_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL,
+  motivation TEXT NOT NULL, display_name TEXT, metrics_json TEXT, review_json TEXT,
+  created_at INTEGER NOT NULL, reviewed_at INTEGER
+);
 CREATE INDEX IF NOT EXISTS replicas_task ON replicas(task_id);
 `;
 
@@ -65,6 +71,9 @@ export class Db {
     for (const [col, type] of [["payer", "TEXT"], ["paid_at", "INTEGER"], ["realized_cost", "REAL"], ["refund_due", "REAL"], ["source", "TEXT"]]) {
       if (!have.has(col)) this.raw.exec(`ALTER TABLE jobs ADD COLUMN ${col} ${type}`);
     }
+    const workerCols = new Set((this.raw.prepare("PRAGMA table_info(workers)").all() as { name: string }[]).map((c) => c.name));
+    if (!workerCols.has("clerk_user_id")) this.raw.exec("ALTER TABLE workers ADD COLUMN clerk_user_id TEXT");
+    this.raw.exec("CREATE INDEX IF NOT EXISTS workers_clerk_user ON workers(clerk_user_id)");
   }
 
   insert(table: string, row: Row): void {

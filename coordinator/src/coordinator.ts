@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PlanEntry } from "./payouts.ts";
 import type { Config } from "./config.ts";
-import { Db } from "./db/db.ts";
+import { Db, type Row } from "./db/db.ts";
 import { moduleRegistry, type ModuleInfo } from "./modules.ts";
 import { jsOracle, spotInput, type Oracle } from "./oracle.ts";
 import { canonicalJson, DagError, resolveRefs, taskCost, validateDag, type Dag, type DagTask } from "./queue/dag.ts";
@@ -38,6 +38,8 @@ interface Worker {
   deviceClass: string;
   /** Ödeme adresi (Solana, Devnet); hello'da verilmezse veritabanındaki son adres. */
   wallet: string | null;
+  /** Clerk tokenı sunucuda doğrulanmışsa worker'ın sahibi. */
+  clerkUserId: string | null;
 }
 
 interface Task {
@@ -378,14 +380,23 @@ export class Coordinator {
 
   // ---------- Worker yaşam döngüsü ----------
 
-  workerConnected(conn: WorkerConn, hello: { workerId?: string; userAgent?: string; deviceClass?: string; wallet?: string }): string {
+  workerConnected(conn: WorkerConn, hello: { workerId?: string; userAgent?: string; deviceClass?: string; wallet?: string }, clerkUserId: string | null = null): string {
     let id = hello.workerId;
     if (!id || this.workers.has(id)) {
       do id = `w_${randomUUID()}`;
       while (this.workers.has(id));
     }
     const now = Date.now();
-    const stored = this.db.all("SELECT alpha, beta, speed_ema, wallet FROM workers WHERE id = ?", id)[0];
+    let stored: Row | undefined = this.db.all("SELECT alpha, beta, speed_ema, wallet, clerk_user_id FROM workers WHERE id = ?", id)[0];
+    let storedOwner = (stored?.clerk_user_id as string | null) ?? null;
+    // Var olan worker yalnızca aynı doğrulanmış hesapça yeniden kullanılabilir. Sahipsiz eski
+    // kayıtlar sonradan sahiplenilemez; aksi halde /workers'da görülen bir kimliğin geçmişi çalınabilir.
+    if (stored && storedOwner !== clerkUserId && (storedOwner !== null || clerkUserId !== null)) {
+      do id = `w_${randomUUID()}`;
+      while (this.workers.has(id));
+      stored = undefined;
+      storedOwner = null;
+    }
     const w: Worker = {
       id, conn, lastSeen: now, busyReplica: null, available: true,
       speedEma: (stored?.speed_ema as number | null) ?? null,
@@ -393,11 +404,12 @@ export class Coordinator {
       beta: (stored?.beta as number) ?? 0,
       userAgent: hello.userAgent ?? null, deviceClass: hello.deviceClass ?? "unknown",
       wallet: hello.wallet ?? (stored?.wallet as string | null) ?? null,
+      clerkUserId: clerkUserId ?? storedOwner,
     };
     this.workers.set(id, w);
     this.db.upsertWorker({
       id, user_agent: hello.userAgent ?? null, device_class: hello.deviceClass ?? "unknown",
-      first_seen: now, last_seen: now, wallet: w.wallet,
+      first_seen: now, last_seen: now, wallet: w.wallet, clerk_user_id: w.clerkUserId,
     });
     this.db.log("info", "worker_connected", { id });
     conn.send({ type: "welcome", workerId: id, heartbeatMs: this.cfg.heartbeatMs, modules: this.modules });

@@ -144,9 +144,11 @@ export const api = {
 
   agent: {
     info: () => req<AgentInfo>("/agent/info"),
-    plan: (body: { prompt: string; maxUsdc: number; scheduler?: string; verifier?: string }) =>
-      req<Plan>("/agent/plan", { method: "POST", body: JSON.stringify(body) }),
-    get: (planId: string) => req<Plan>(`/agent/plans/${planId}`),
+    // token: canlıda ajan ucu operatör girişiyle açılır (Clerk oturum token'ı; local'de boş bırakılır).
+    plan: (body: { prompt: string; maxUsdc: number; scheduler?: string; verifier?: string }, token?: string | null) =>
+      req<Plan>("/agent/plan", { method: "POST", body: JSON.stringify(body), headers: token ? { authorization: `Bearer ${token}` } : undefined }),
+    get: (planId: string, token?: string | null) =>
+      req<Plan>(`/agent/plans/${planId}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined),
     approve: (planId: string) =>
       req<{ ok?: boolean; jobId?: string; paid?: boolean; transaction?: string; payer?: string }>(
         "/agent/approve",

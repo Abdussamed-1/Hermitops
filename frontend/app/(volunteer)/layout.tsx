@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { VolunteerGate, VolunteerAccount } from "@/components/VolunteerGate";
-import { Activity } from "lucide-react";
 
 // Gönüllü alanı: katkıda bulunanlar için sade, odaklı bir yüzey (operatör panelinden ayrı).
 export default function VolunteerLayout({ children }: { children: React.ReactNode }) {
@@ -9,7 +8,7 @@ export default function VolunteerLayout({ children }: { children: React.ReactNod
       <header className="sticky top-0 z-30 border-b border-white/5 bg-background/75 backdrop-blur-xl">
         <div className="container flex h-16 items-center justify-between">
           <Link href="/" className="flex items-center gap-3 font-semibold tracking-tight">
-            <span className="brand-mark"><Activity size={17} /></span>
+            <img src="/favicon.png" alt="HermitOps" className="h-8 w-8 rounded-[0.7rem] object-cover" />
             <span>Hermit<span className="text-primary">Ops</span></span>
             <span className="hidden rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">Gönüllü</span>
           </Link>

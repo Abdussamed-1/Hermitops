@@ -61,6 +61,7 @@ genişletilecek (Faz 3). O zamana kadar sayfalar `next dev` ile denenir.
 | `NEXT_PUBLIC_WS_URL` | `wss://<host>/ws` | Dev'de coordinator WS'i (`ws://127.0.0.1:8787/ws`) |
 | `COORDINATOR_URL` | `http://127.0.0.1:8787` | `next dev` rewrites hedefi (build-time) |
 | `SOLANA_RPC_URL` | `https://api.devnet.solana.com` | `payments/x402-proto/.env` içinde coordinator'ın Devnet RPC'si; public endpoint engellenirse özel sağlayıcı URL'si verilebilir |
+| `QUICKNODE_BASE_URL` + `QUICKNODE_AUTH_TOKEN` | boş | `payments/x402-proto/.env` içinde alternatif QuickNode Devnet endpoint'i; token sunucuda `x-token` başlığıyla iletilir |
 
 > Next uygulaması `frontend/` dizininden çalıştığı için Clerk ve `NEXT_PUBLIC_*` değişkenlerini
 > `frontend/.env.local` içine koyun. Repo kökündeki `.env.local` Next tarafından okunmaz.

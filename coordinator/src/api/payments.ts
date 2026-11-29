@@ -104,6 +104,14 @@ export class JobPayments {
     const result = await this.http.processHTTPRequest(context);
     if (result.type === "payment-error") {
       const r = result.response;
+      if (context.paymentHeader) {
+        const body = r.body as { error?: unknown; invalidReason?: unknown; message?: unknown } | undefined;
+        this.coord.db.log("warn", "payment_verify_failed", {
+          status: r.status,
+          reason: String(body?.error ?? body?.invalidReason ?? "payment_verification_failed"),
+          message: body?.message == null ? null : String(body.message),
+        });
+      }
       return { kind: "respond", status: r.status, headers: r.headers, body: r.body ?? { error: "payment_required", quote } };
     }
     if (result.type === "no-payment-required") throw new Error("POST /jobs ödeme gerektirmeli");

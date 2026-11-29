@@ -4,6 +4,7 @@
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { createServer as createHttp, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
@@ -277,8 +278,12 @@ test("panel uç noktaları: örnek DAG'ler, olay kaydı, panel sayfası; worker 
     assert.equal((await fetch(`${s.url}/examples/yok`)).status, 404);
     assert.equal((await fetch(`${s.url}/examples/..%2Fconfig`)).status, 404);
     const panel = await fetch(`${s.url}/panel`);
-    assert.equal(panel.status, 200);
-    assert.match(await panel.text(), /<title>/);
+    if (existsSync(new URL("../../frontend/out/panel.html", import.meta.url))) {
+      assert.equal(panel.status, 200);
+      assert.match(await panel.text(), /<title>/);
+    } else {
+      assert.equal(panel.status, 404); // UI derlenmemiş (npm run build:web)
+    }
 
     const w = startFakeWorker(s.wsUrl);
     try {

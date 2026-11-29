@@ -2,16 +2,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Activity, LayoutDashboard, Network } from "lucide-react";
+import { useOperatorContext } from "@/components/OperatorGate";
+import { Activity, LayoutDashboard, Users } from "lucide-react";
 
-const items = [
-  { href: "/panel", label: "İş paneli", desc: "oluştur ve dağıt", icon: LayoutDashboard },
-  { href: "/kontrol", label: "Kontrol", desc: "ajan ve görev grafı", icon: Network },
-  { href: "/benchmark", label: "Performans", desc: "WASM ve JS kıyası", icon: Activity },
+const base = [
+  { href: "/panel", label: "Konsol", desc: "iş oluştur ve dağıt", icon: LayoutDashboard, admin: false },
+  { href: "/operatorler", label: "Operatörler", desc: "erişim yönetimi", icon: Users, admin: true },
+  { href: "/benchmark", label: "Performans", desc: "WASM ve JS kıyası", icon: Activity, admin: false },
 ];
 
 export function OperatorNav() {
   const path = usePathname();
+  const { isAdmin, configured } = useOperatorContext();
+  // Yapılandırılmamış dev modunda tüm sekmeler görünür; üretimde "Operatörler" yalnızca adminlere.
+  const items = base.filter((it) => !it.admin || isAdmin || !configured);
   return (
     <nav className="flex gap-2 overflow-x-auto rounded-xl border bg-card/50 p-2 md:flex-col md:overflow-visible">
       {items.map((it) => {

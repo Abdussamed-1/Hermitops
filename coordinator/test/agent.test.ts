@@ -156,6 +156,21 @@ test("ajan uç noktaları: boş görev 400, bilinmeyen plan 404, kontrol sayfas�
     assert.ok(readShared("examples/image-pipeline.json"));
   }));
 
+test("agent CORS preflight, uzaktaki operatörün Authorization başlığına izin verir", () =>
+  withServer(null, async (s) => {
+    const res = await fetch(`${s.url}/agent/plan`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://hermitops.qimres.com",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
+    assert.equal(res.status, 204);
+    assert.match(res.headers.get("access-control-allow-headers") ?? "", /\bauthorization\b/i);
+    assert.match(res.headers.get("access-control-allow-methods") ?? "", /\bPOST\b/i);
+  }));
+
 test("eşzamanlı iki onay: yalnızca biri öder; başarısız ödemeden sonra plan yeniden onaylanabilir", () =>
   withServer(null, async (s) => {
     let calls = 0;
